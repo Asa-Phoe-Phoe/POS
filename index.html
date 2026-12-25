@@ -616,7 +616,7 @@ create policy "anon_all_pos_store" on pos_store for all using (true) with check 
       if (!vars.length) { addToCart(p, null, p.price); return; }
       document.getElementById('variantTitle').textContent = p.name + ' — ရွေးပါ';
       document.getElementById('variantOptions').innerHTML = vars.map(v => `
-        <button class="btn btn-blue full" onclick="selectVariant('${p.id}','${v.name.replace(/'/g,"\\'")}',${v.price})">
+        <button class="btn btn-blue full" onclick="selectVariant('${p.id}','${v.name.replace(/'/g,"\'")}',${v.price})">
           ${v.name} — ${v.price.toLocaleString()} Ks
         </button>
       `).join('');
