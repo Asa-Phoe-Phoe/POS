@@ -4,8 +4,9 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>ကုန်စုံဆိုင် POS</title>
+  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
   <style>
-    :root { --blue:#1d6fe8; --green:#198754; --red:#dc3545; --bg:#f3f5f8; --card:#fff; --border:#dde2e8; }
+    :root { --blue:#1d6fe8; --green:#198754; --red:#dc3545; --amber:#d97706; --bg:#f3f5f8; --card:#fff; --border:#dde2e8; }
     * { box-sizing:border-box; font-family:system-ui,-apple-system,sans-serif; }
     body { margin:0; background:var(--bg); color:#1f2937; }
     header { background:var(--blue); color:#fff; padding:14px 16px; font-size:20px; font-weight:700; }
@@ -23,6 +24,24 @@
     .row { display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:8px; margin-bottom:8px; }
     input, select { width:100%; padding:10px; border:1px solid #cbd5e1; border-radius:8px; font-size:15px; }
     .btn { border:0; border-radius:8px; padding:10px 14px; font-weight:700; cursor:pointer; color:#fff; }
+    .btn-scanner {
+      width:100%;
+      padding:18px 16px;
+      font-size:20px;
+      font-weight:800;
+      border-radius:14px;
+      background:linear-gradient(135deg, #0f172a, #1e293b);
+      color:#fff;
+      border:2px solid #38bdf8;
+      box-shadow:0 6px 18px rgba(15,23,42,.18);
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      gap:10px;
+      margin-bottom:10px;
+      cursor:pointer;
+    }
+    .btn-scanner:active { transform:scale(0.99); }
     .btn-blue { background:var(--blue); }
     .btn-green { background:var(--green); }
     .btn-red { background:var(--red); }
@@ -36,10 +55,11 @@
     .status { padding:10px 12px; border-radius:8px; margin-bottom:10px; font-weight:600; display:none; }
     .status.ok { display:block; background:#dcfce7; color:#166534; }
     .status.err { display:block; background:#fee2e2; color:#991b1b; }
-    .modal-backdrop { position:fixed; inset:0; background:rgba(0,0,0,.45); display:none; align-items:center; justify-content:center; padding:14px; z-index:50; }
+    .modal-backdrop { position:fixed; inset:0; background:rgba(0,0,0,.55); display:none; align-items:center; justify-content:center; padding:14px; z-index:50; }
     .modal-backdrop.open { display:flex; }
     .modal { background:#fff; border-radius:12px; padding:16px; width:100%; max-width:460px; max-height:90vh; overflow-y:auto; }
     .muted { color:#64748b; font-size:13px; }
+    #qrReader { width:100%; border-radius:10px; overflow:hidden; background:#0f172a; min-height:240px; }
   </style>
 </head>
 <body>
@@ -57,6 +77,9 @@
     <!-- အရောင်း -->
     <section id="tab-pos" class="grid-pos">
       <div class="card">
+        <button type="button" class="btn-scanner" onclick="openScannerModal()">
+          📷 BARCODE / QR SCANNER
+        </button>
         <h3 style="margin:0 0 8px;">ကုန်ပစ္စည်းရွေးချယ်ရန်</h3>
         <input id="posSearch" placeholder="🔍 ပစ္စည်းအမည် သို့မဟုတ် Barcode ရှာပါ" oninput="renderPosGrid()" />
         <div id="posGrid" class="products-grid"></div>
@@ -137,6 +160,18 @@
     </section>
   </div>
 
+  <!-- Scanner Modal -->
+  <div id="scannerModal" class="modal-backdrop">
+    <div class="modal stack">
+      <div class="flex" style="justify-content:space-between;">
+        <h3 style="margin:0;">📷 Barcode / QR Scanner</h3>
+        <button type="button" class="btn btn-red btn-sm" onclick="closeScannerModal()">ပိတ်မည်</button>
+      </div>
+      <div id="qrReader"></div>
+      <div id="scanHint" class="muted">ကင်မရာကို Barcode သို့မဟုတ် QR ပေါ်မှာ ချိန်ထားပါ။</div>
+    </div>
+  </div>
+
   <!-- Edit Modal -->
   <div id="editModal" class="modal-backdrop">
     <div class="modal stack">
@@ -180,6 +215,8 @@
     let cart = [];
     let newImageData = '';
     let editImageData = '';
+    let qrScanner = null;
+    let isScanning = false;
 
     function notify(msg, isErr = false) {
       const box = document.getElementById('statusBox');
@@ -200,12 +237,66 @@
     }
 
     function switchTab(name, btn) {
+      if (name !== 'pos') closeScannerModal();
       ['pos','inv','logs','settings'].forEach(t => {
         document.getElementById('tab-' + t).style.display = (t === name) ? (t === 'pos' ? 'grid' : 'block') : 'none';
       });
       document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
       if (btn) btn.classList.add('active');
       renderAll();
+    }
+
+    async function openScannerModal() {
+      if (typeof Html5Qrcode === 'undefined') {
+        return notify('Scanner library ခေါ်မရပါ။ အင်တာနက်ချိတ်ဆက်မှုကို စစ်ပါ။', true);
+      }
+      document.getElementById('scannerModal').classList.add('open');
+      document.getElementById('scanHint').textContent = 'ကင်မရာ ဖွင့်နေပါသည်...';
+      if (isScanning) return;
+
+      try {
+        qrScanner = new Html5Qrcode('qrReader');
+        isScanning = true;
+        await qrScanner.start(
+          { facingMode: 'environment' },
+          { fps: 10, qrbox: { width: 240, height: 150 } },
+          async (decodedText) => {
+            const code = (decodedText || '').trim();
+            if (!code) return;
+            await closeScannerModal();
+            handleScannedCode(code);
+          },
+          () => {}
+        );
+        document.getElementById('scanHint').textContent = 'Barcode / QR ကို ချိန်ထားပါ။';
+      } catch (err) {
+        isScanning = false;
+        document.getElementById('scanHint').textContent = 'ကင်မရာ ဖွင့်မရပါ: ' + (err.message || err);
+      }
+    }
+
+    async function closeScannerModal() {
+      document.getElementById('scannerModal').classList.remove('open');
+      if (qrScanner && isScanning) {
+        try {
+          await qrScanner.stop();
+          await qrScanner.clear();
+        } catch (_) {}
+      }
+      qrScanner = null;
+      isScanning = false;
+    }
+
+    function handleScannedCode(code) {
+      document.getElementById('posSearch').value = code;
+      renderPosGrid();
+      const matched = products.find(p => (p.barcode || '').trim().toLowerCase() === code.toLowerCase());
+      if (matched) {
+        addToCart(matched.id);
+        notify(`Scan ဖတ်ပြီး ဘောက်ချာထဲ ထည့်လိုက်ပါပြီ: ${matched.name} (${code})`);
+      } else {
+        notify(`Code (${code}) ဖတ်မိပါသည်။ Barcode ကိုက်ညီတဲ့ ပစ္စည်း မတွေ့သေးပါ။`, true);
+      }
     }
 
     function compressImage(file, maxSize = 320, quality = 0.72) {
