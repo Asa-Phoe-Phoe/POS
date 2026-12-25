@@ -207,7 +207,7 @@
         <h3 style="margin:0;">☁️ Supabase Cloud Sync (ဖုန်းအများကြီး တူစေရန်)</h3>
         <input id="shopCode" placeholder="ဆိုင်ကုဒ် (ဥပမာ - my-shop-01) *" />
         <input id="sbUrl" placeholder="Supabase Project URL (https://xxxx.supabase.co)" />
-        <input id="sbKey" placeholder="Supabase anon public Key" />
+        <input id="sbKey" placeholder="Supabase anon / publishable Key" />
         <div class="flex">
           <button class="btn btn-blue" onclick="connectAndSync(true)">Cloud ချိတ်ပြီး Sync မည်</button>
           <button class="btn btn-gray" onclick="pushLocalToCloud()">Local Data ကို Cloud သို့ တင်မည်</button>
@@ -319,7 +319,7 @@ create policy "anon_all_pos_store" on pos_store for all using (true) with check 
     let settings = JSON.parse(localStorage.getItem(KEY_S) || '{"shopName":"ကုန်စုံဆိုင်","botToken":"","chatId":"","defaultTax":0,"receiptSeq":1}');
     if (!settings.receiptSeq) settings.receiptSeq = logs.length + 1;
 
-    let cloudCfg = JSON.parse(localStorage.getItem(KEY_C) || '{"url":"","key":"","shopCode":"default-shop"}');
+    let cloudCfg = JSON.parse(localStorage.getItem(KEY_C) || '{"url":"","key":"","shopCode":"my-shop-01"}');
     let sbClient = null;
     let realtimeChannel = null;
     let isApplyingCloud = false;
@@ -366,12 +366,12 @@ create policy "anon_all_pos_store" on pos_store for all using (true) with check 
       cloudCfg = {
         url: document.getElementById('sbUrl').value.trim(),
         key: document.getElementById('sbKey').value.trim(),
-        shopCode: (document.getElementById('shopCode').value.trim() || 'default-shop')
+        shopCode: (document.getElementById('shopCode').value.trim() || 'my-shop-01')
       };
       persistLocal();
       if (!cloudCfg.url || !cloudCfg.key || !window.supabase) {
         setSyncPill('Local Only', false);
-        if (showMsg) notify('Supabase URL နဲ့ anon Key ထည့်ပါ။', true);
+        if (showMsg) notify('Supabase URL နဲ့ Key ထည့်ပါ။', true);
         return;
       }
       try {
@@ -817,7 +817,7 @@ create policy "anon_all_pos_store" on pos_store for all using (true) with check 
     }
 
     function renderAll() {
-      document.getElementById('shopCode').value = cloudCfg.shopCode || 'default-shop';
+      document.getElementById('shopCode').value = cloudCfg.shopCode || 'my-shop-01';
       document.getElementById('sbUrl').value = cloudCfg.url || '';
       document.getElementById('sbKey').value = cloudCfg.key || '';
       document.getElementById('shopName').value = settings.shopName || '';
