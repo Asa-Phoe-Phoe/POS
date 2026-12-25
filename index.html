@@ -319,7 +319,13 @@ create policy "anon_all_pos_store" on pos_store for all using (true) with check 
     let settings = JSON.parse(localStorage.getItem(KEY_S) || '{"shopName":"ကုန်စုံဆိုင်","botToken":"","chatId":"","defaultTax":0,"receiptSeq":1}');
     if (!settings.receiptSeq) settings.receiptSeq = logs.length + 1;
 
-    let cloudCfg = JSON.parse(localStorage.getItem(KEY_C) || '{"url":"","key":"","shopCode":"my-shop-01"}');
+    const DEFAULT_CLOUD = {
+      url: 'https://zfgcgoncfgywhmbquwts.supabase.co',
+      key: 'sb_publishable_ME1gyPy31MYRqbKg7vOlYQ_DjiPF3J8',
+      shopCode: 'my-shop-01'
+    };
+    let cloudCfg = { ...DEFAULT_CLOUD, ...JSON.parse(localStorage.getItem(KEY_C) || '{}') };
+    if (!cloudCfg.shopCode) cloudCfg.shopCode = 'my-shop-01';
     let sbClient = null;
     let realtimeChannel = null;
     let isApplyingCloud = false;
@@ -828,7 +834,26 @@ create policy "anon_all_pos_store" on pos_store for all using (true) with check 
     }
 
     renderAll();
-    if (cloudCfg.url && cloudCfg.key) connectAndSync(false);
+    let lastAutoSyncAt = 0;
+    function triggerAutoSync() {
+      if (!cloudCfg.url || !cloudCfg.key) return;
+      if (navigator.onLine === false) return;
+      const now = Date.now();
+      if (now - lastAutoSyncAt < 3000) return;
+      lastAutoSyncAt = now;
+      connectAndSync(false);
+    }
+
+    if (cloudCfg.url && cloudCfg.key) triggerAutoSync();
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden) triggerAutoSync();
+    });
+    window.addEventListener('focus', () => {
+      triggerAutoSync();
+    });
+    window.addEventListener('online', () => {
+      triggerAutoSync();
+    });
   </script>
 </body>
 </html>
