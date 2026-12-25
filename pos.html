@@ -1,0 +1,640 @@
+<!DOCTYPE html>
+<html lang="my">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Smart Grocery POS & Telegram Reporter</title>
+    <style>
+        :root {
+            --primary: #1a73e8;
+            --success: #188038;
+            --danger: #d93025;
+            --warning: #f29900;
+            --bg: #f1f3f4;
+            --card: #ffffff;
+            --text: #202124;
+            --muted: #5f6368;
+            --border: #dadce0;
+        }
+        * { box-sizing: border-box; font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; }
+        body { margin: 0; background: var(--bg); color: var(--text); font-size: 14px; }
+        
+        /* Header & Tabs */
+        header { background: var(--primary); color: #fff; padding: 12px 20px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); }
+        header h1 { margin: 0; font-size: 18px; display: flex; align-items: center; gap: 8px; }
+        .nav-tabs { display: flex; gap: 6px; flex-wrap: wrap; }
+        .tab-btn { background: rgba(255,255,255,0.18); border: none; color: #fff; padding: 8px 14px; border-radius: 6px; cursor: pointer; font-weight: 500; transition: 0.2s; }
+        .tab-btn:hover, .tab-btn.active { background: #fff; color: var(--primary); }
+
+        .container { max-width: 1200px; margin: 16px auto; padding: 0 12px; }
+        .tab-content { display: none; }
+        .tab-content.active { display: block; }
+
+        /* POS Layout */
+        .pos-grid { display: grid; grid-template-columns: 1.5fr 1fr; gap: 16px; }
+        @media (max-width: 850px) { .pos-grid { grid-template-columns: 1fr; } }
+
+        .card { background: var(--card); border-radius: 10px; padding: 16px; box-shadow: 0 1px 3px rgba(0,0,0,0.08); border: 1px solid var(--border); }
+        .card h2 { margin: 0 0 12px 0; font-size: 16px; border-bottom: 1px solid var(--border); padding-bottom: 8px; display: flex; justify-content: space-between; align-items: center; }
+
+        /* Search / Barcode */
+        .search-bar { width: 100%; padding: 10px 14px; border: 2px solid var(--border); border-radius: 8px; font-size: 14px; margin-bottom: 12px; outline: none; }
+        .search-bar:focus { border-color: var(--primary); }
+
+        /* Product Cards */
+        .product-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(135px, 1fr)); gap: 10px; max-height: 62vh; overflow-y: auto; padding-right: 4px; }
+        .product-card { border: 1px solid var(--border); border-radius: 8px; padding: 10px; cursor: pointer; transition: 0.15s; background: #fff; display: flex; flex-direction: column; justify-content: space-between; }
+        .product-card:hover { border-color: var(--primary); background: #f8faff; transform: translateY(-1px); }
+        .product-card.out-of-stock { opacity: 0.55; cursor: not-allowed; background: #fafafa; }
+        .p-name { font-weight: 600; margin-bottom: 4px; font-size: 13px; }
+        .p-price { color: var(--primary); font-weight: bold; font-size: 14px; }
+        .p-stock { font-size: 11px; color: var(--muted); margin-top: 4px; }
+        .p-stock.low { color: var(--danger); font-weight: bold; }
+
+        /* Cart Table */
+        table { width: 100%; border-collapse: collapse; margin-bottom: 12px; }
+        th, td { border-bottom: 1px solid #eee; padding: 8px 4px; text-align: left; font-size: 13px; }
+        .qty-ctrl { display: flex; align-items: center; gap: 4px; }
+        .qty-btn { width: 22px; height: 22px; border: 1px solid var(--border); background: #f8f9fa; border-radius: 4px; cursor: pointer; font-weight: bold; }
+        .qty-btn:hover { background: #e8eaed; }
+
+        .summary-row { display: flex; justify-content: space-between; padding: 4px 0; font-size: 14px; }
+        .summary-row.total { font-size: 18px; font-weight: bold; color: var(--success); border-top: 2px solid var(--border); margin-top: 6px; padding-top: 8px; }
+
+        .cash-input-group { display: flex; gap: 8px; margin: 10px 0; align-items: center; }
+        .cash-input-group input { flex: 1; padding: 8px; border: 1px solid var(--border); border-radius: 6px; font-size: 15px; }
+
+        /* Buttons */
+        .btn { padding: 10px 14px; border: none; border-radius: 6px; cursor: pointer; font-weight: 600; font-size: 14px; color: #fff; transition: 0.2s; }
+        .btn-full { width: 100%; margin-bottom: 8px; }
+        .btn-primary { background: var(--primary); }
+        .btn-success { background: var(--success); }
+        .btn-danger { background: var(--danger); }
+        .btn-warning { background: var(--warning); color: #202124; }
+        .btn:hover { opacity: 0.9; }
+
+        /* Forms */
+        .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-bottom: 12px; }
+        .form-group label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+        .form-group input, .form-group select { width: 100%; padding: 8px; border: 1px solid var(--border); border-radius: 6px; }
+
+        .status-toast { margin-top: 8px; padding: 8px; border-radius: 6px; text-align: center; font-weight: 500; font-size: 13px; display: none; }
+        .status-toast.ok { display: block; background: #e6f4ea; color: var(--success); }
+        .status-toast.err { display: block; background: #fce8e6; color: var(--danger); }
+        .status-toast.info { display: block; background: #e8f0fe; color: var(--primary); }
+
+        .stat-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin-bottom: 16px; }
+        .stat-box { background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 14px; text-align: center; }
+        .stat-box .val { font-size: 22px; font-weight: bold; color: var(--primary); margin-top: 4px; }
+        .badge { padding: 2px 6px; border-radius: 4px; font-size: 11px; font-weight: bold; }
+        .badge-low { background: #fce8e6; color: var(--danger); }
+        .badge-ok { background: #e6f4ea; color: var(--success); }
+    </style>
+</head>
+<body>
+
+<header>
+    <h1 id="shopHeaderName">🛒 ကုန်စုံဆိုင် POS</h1>
+    <div class="nav-tabs">
+        <button class="tab-btn active" onclick="switchTab('pos', this)">🧾 အရောင်း</button>
+        <button class="tab-btn" onclick="switchTab('inventory', this)">📦 ကုန်ပစ္စည်း</button>
+        <button class="tab-btn" onclick="switchTab('reports', this)">📊 မှတ်တမ်း</button>
+        <button class="tab-btn" onclick="switchTab('settings', this)">⚙️ Settings</button>
+    </div>
+</header>
+
+<div class="container">
+    <!-- TAB 1: POS -->
+    <div id="tab-pos" class="tab-content active">
+        <div class="pos-grid">
+            <!-- Left: Products -->
+            <div class="card">
+                <h2>ကုန်ပစ္စည်းရွေးချယ်ရန် <span style="font-size:12px;color:var(--muted);" id="productCount"></span></h2>
+                <input type="text" id="searchInput" class="search-bar" placeholder="🔍 ပစ္စည်းအမည် သို့မဟုတ် Barcode ဖတ်/ရိုက်ထည့်ပါ (Enter နှိပ်ပါ)..." oninput="renderPOSProducts()" onkeypress="handleBarcodeEnter(event)">
+                <div class="product-grid" id="posProductGrid"></div>
+            </div>
+
+            <!-- Right: Cart -->
+            <div class="card">
+                <h2>လက်ရှိဘောက်ချာ</h2>
+                <div style="max-height: 260px; overflow-y: auto;">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>ပစ္စည်း</th>
+                                <th>ခုရေ</th>
+                                <th style="text-align:right;">သင့်ငွေ</th>
+                                <th></th>
+                            </tr>
+                        </thead>
+                        <tbody id="cartBody"></tbody>
+                    </table>
+                </div>
+
+                <div class="summary-row">
+                    <span>စုစုပေါင်းအရေအတွက်:</span>
+                    <span id="cartQtyTotal">0</span>
+                </div>
+                <div class="summary-row total">
+                    <span>ကျသင့်ငွေ:</span>
+                    <span><span id="cartTotal">0</span> Ks</span>
+                </div>
+
+                <div class="cash-input-group">
+                    <label style="font-size:13px; white-space:nowrap;">ပေးငွေ:</label>
+                    <input type="number" id="cashReceived" placeholder="၀" oninput="calcChange()">
+                    <select id="paymentMethod" style="padding:8px; border-radius:6px; border:1px solid var(--border);">
+                        <option value="Cash">ငွေသား</option>
+                        <option value="KPay">KBZPay</option>
+                        <option value="WavePay">WavePay</option>
+                    </select>
+                </div>
+                <div class="summary-row" style="margin-bottom:12px;">
+                    <span>ပြန်အမ်းငွေ:</span>
+                    <strong id="changeAmount" style="color:var(--primary);">0 Ks</strong>
+                </div>
+
+                <button class="btn btn-success btn-full" onclick="checkout()">✅ ငွေရှင်းပြီး Telegram ပို့မည်</button>
+                <div style="display:flex; gap:8px;">
+                    <button class="btn btn-primary" style="flex:1;" onclick="sendDailySummary()">📊 ယနေ့စာရင်းချုပ်ပို့</button>
+                    <button class="btn btn-danger" onclick="clearCart()">ရှင်းမည်</button>
+                </div>
+                <div id="posStatus" class="status-toast"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- TAB 2: Inventory -->
+    <div id="tab-inventory" class="tab-content">
+        <div class="card" style="margin-bottom:16px;">
+            <h2>➕ ပစ္စည်းအသစ်ထည့် / Stock တိုးရန်</h2>
+            <div class="form-grid">
+                <div class="form-group">
+                    <label>Barcode (မထည့်လည်းရ)</label>
+                    <input type="text" id="invBarcode" placeholder="ဥပမာ: 8851234">
+                </div>
+                <div class="form-group">
+                    <label>ပစ္စည်းအမည် *</label>
+                    <input type="text" id="invName" placeholder="ဥပမာ: ဆန် (၁ ပြည်)">
+                </div>
+                <div class="form-group">
+                    <label>ရောင်းဈေး (ကျပ်) *</label>
+                    <input type="number" id="invPrice" placeholder="3500">
+                </div>
+                <div class="form-group">
+                    <label>လက်ကျန် (Stock) *</label>
+                    <input type="number" id="invStock" placeholder="20">
+                </div>
+            </div>
+            <button class="btn btn-primary" onclick="addProduct()">💾 ပစ္စည်းသိမ်းမည်</button>
+        </div>
+
+        <div class="card">
+            <h2>📦 ကုန်ပစ္စည်းစာရင်း</h2>
+            <div style="overflow-x:auto;">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Barcode</th>
+                            <th>ပစ္စည်းအမည်</th>
+                            <th>ရောင်းဈေး</th>
+                            <th>လက်ကျန်</th>
+                            <th>အခြေအနေ</th>
+                            <th>လုပ်ဆောင်ချက်</th>
+                        </tr>
+                    </thead>
+                    <tbody id="inventoryBody"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- TAB 3: Reports -->
+    <div id="tab-reports" class="tab-content">
+        <div class="stat-cards">
+            <div class="stat-box">
+                <div style="color:var(--muted);">ယနေ့ဘောက်ချာ</div>
+                <div class="val" id="statBills">0</div>
+            </div>
+            <div class="stat-box">
+                <div style="color:var(--muted);">ယနေ့ရောင်းရငွေ</div>
+                <div class="val" id="statRevenue" style="color:var(--success);">0 Ks</div>
+            </div>
+            <div class="stat-box">
+                <div style="color:var(--muted);">လက်ကျန်နည်းပစ္စည်း</div>
+                <div class="val" id="statLowStock" style="color:var(--danger);">0</div>
+            </div>
+        </div>
+
+        <div class="card">
+            <h2>
+                🧾 အရောင်းမှတ်တမ်းများ
+                <div style="display:flex; gap:6px;">
+                    <button class="btn btn-primary" style="padding:6px 10px; font-size:12px;" onclick="sendDailySummary()">Telegram ပို့</button>
+                    <button class="btn btn-danger" style="padding:6px 10px; font-size:12px;" onclick="resetSalesHistory()">မှတ်တမ်းရှင်း</button>
+                </div>
+            </h2>
+            <div style="overflow-x:auto;">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>အချိန်</th>
+                            <th>ပစ္စည်းများ</th>
+                            <th>ငွေပေးချေမှု</th>
+                            <th style="text-align:right;">စုစုပေါင်း</th>
+                        </tr>
+                    </thead>
+                    <tbody id="salesHistoryBody"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- TAB 4: Settings -->
+    <div id="tab-settings" class="tab-content">
+        <div class="card" style="max-width:600px;">
+            <h2>⚙️ ဆိုင်နှင့် Telegram ချိတ်ဆက်မှု Settings</h2>
+            <div class="form-group" style="margin-bottom:12px;">
+                <label>ဆိုင်နာမည်</label>
+                <input type="text" id="setShopName" placeholder="မင်္ဂလာ ကုန်စုံဆိုင်">
+            </div>
+            <div class="form-group" style="margin-bottom:12px;">
+                <label>Telegram Bot Token (@BotFather မှရသော Token)</label>
+                <input type="text" id="setBotToken" placeholder="123456789:ABCdefGHIjklMNO...">
+            </div>
+            <div class="form-group" style="margin-bottom:12px;">
+                <label>Telegram Chat ID (Group သို့မဟုတ် ကိုယ်ပိုင် ID)</label>
+                <input type="text" id="setChatId" placeholder="-1001234567890 သို့မဟုတ် 987654321">
+            </div>
+            <div style="display:flex; gap:8px;">
+                <button class="btn btn-success" onclick="saveSettings()">💾 သိမ်းဆည်းမည်</button>
+                <button class="btn btn-primary" onclick="testTelegram()">📨 Telegram စမ်းပို့မည်</button>
+            </div>
+            <div id="settingsStatus" class="status-toast"></div>
+        </div>
+    </div>
+</div>
+
+<script>
+    // --- Default Data ---
+    const defaultProducts = [
+        { id: 1, barcode: "1001", name: "ဆန် (၁ ပြည်)", price: 3500, stock: 25 },
+        { id: 2, barcode: "1002", name: "ဆီ (၅၀ သား)", price: 4500, stock: 18 },
+        { id: 3, barcode: "1003", name: "ကြက်ဥ (၁ လုံး)", price: 350, stock: 100 },
+        { id: 4, barcode: "1004", name: "ခေါက်ဆွဲခြောက်", price: 600, stock: 4 },
+        { id: 5, barcode: "1005", name: "ကော်ဖီမစ် (၁ ထုပ်)", price: 250, stock: 50 },
+        { id: 6, barcode: "1006", name: "ရေသန့် (၁ ဘူး)", price: 400, stock: 30 }
+    ];
+
+    let settings = JSON.parse(localStorage.getItem('pos_settings')) || {
+        shopName: "ကုန်စုံဆိုင် POS",
+        botToken: "",
+        chatId: ""
+    };
+    let products = JSON.parse(localStorage.getItem('pos_products_v2')) || defaultProducts;
+    let sales = JSON.parse(localStorage.getItem('pos_sales_v2')) || [];
+    let cart = [];
+
+    // --- Utility ---
+    function saveAll() {
+        localStorage.setItem('pos_settings', JSON.stringify(settings));
+        localStorage.setItem('pos_products_v2', JSON.stringify(products));
+        localStorage.setItem('pos_sales_v2', JSON.stringify(sales));
+    }
+
+    function showToast(elId, msg, type = 'info') {
+        const el = document.getElementById(elId);
+        el.className = `status-toast ${type}`;
+        el.innerText = msg;
+        if (type === 'ok') setTimeout(() => { el.style.display = 'none'; }, 4000);
+    }
+
+    function switchTab(tabName, btn) {
+        document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+        document.getElementById(`tab-${tabName}`).classList.add('active');
+        btn.classList.add('active');
+
+        if (tabName === 'inventory') renderInventory();
+        if (tabName === 'reports') renderReports();
+        if (tabName === 'settings') loadSettingsForm();
+    }
+
+    // --- POS Functions ---
+    function renderPOSProducts() {
+        const q = document.getElementById('searchInput').value.trim().toLowerCase();
+        const grid = document.getElementById('posProductGrid');
+        const filtered = products.filter(p =>
+            p.name.toLowerCase().includes(q) || (p.barcode && p.barcode.toLowerCase().includes(q))
+        );
+        document.getElementById('productCount').innerText = `(${filtered.length} မျိုး)`;
+
+        grid.innerHTML = filtered.map(p => `
+            <div class="product-card ${p.stock <= 0 ? 'out-of-stock' : ''}" onclick="addToCart(${p.id})">
+                <div class="p-name">${p.name}</div>
+                <div>
+                    <div class="p-price">${p.price.toLocaleString()} Ks</div>
+                    <div class="p-stock ${p.stock <= 5 ? 'low' : ''}">လက်ကျန်: ${p.stock}</div>
+                </div>
+            </div>
+        `).join('');
+    }
+
+    function handleBarcodeEnter(e) {
+        if (e.key === 'Enter') {
+            const code = document.getElementById('searchInput').value.trim();
+            const match = products.find(p => p.barcode === code);
+            if (match) {
+                addToCart(match.id);
+                document.getElementById('searchInput').value = '';
+                renderPOSProducts();
+            }
+        }
+    }
+
+    function addToCart(productId) {
+        const prod = products.find(p => p.id === productId);
+        if (!prod || prod.stock <= 0) return alert("ဤပစ္စည်း လက်ကျန်မရှိတော့ပါ။");
+
+        const existing = cart.find(c => c.id === productId);
+        if (existing) {
+            if (existing.qty >= prod.stock) return alert("လက်ကျန်ထက် ပိုရောင်း၍မရပါ။");
+            existing.qty++;
+        } else {
+            cart.push({ id: prod.id, name: prod.name, price: prod.price, qty: 1 });
+        }
+        renderCart();
+    }
+
+    function updateQty(index, delta) {
+        const item = cart[index];
+        const prod = products.find(p => p.id === item.id);
+        const newQty = item.qty + delta;
+        if (newQty <= 0) {
+            cart.splice(index, 1);
+        } else if (newQty <= prod.stock) {
+            item.qty = newQty;
+        } else {
+            return alert("လက်ကျန်မလုံလောက်ပါ။");
+        }
+        renderCart();
+    }
+
+    function clearCart() {
+        cart = [];
+        document.getElementById('cashReceived').value = '';
+        renderCart();
+    }
+
+    function getCartTotal() {
+        return cart.reduce((sum, i) => sum + (i.price * i.qty), 0);
+    }
+
+    function renderCart() {
+        const tbody = document.getElementById('cartBody');
+        tbody.innerHTML = cart.map((item, idx) => `
+            <tr>
+                <td>${item.name}</td>
+                <td>
+                    <div class="qty-ctrl">
+                        <button class="qty-btn" onclick="updateQty(${idx}, -1)">-</button>
+                        <span>${item.qty}</span>
+                        <button class="qty-btn" onclick="updateQty(${idx}, 1)">+</button>
+                    </div>
+                </td>
+                <td style="text-align:right;">${(item.price * item.qty).toLocaleString()}</td>
+                <td><button onclick="updateQty(${idx}, -${item.qty})" style="border:none;background:none;color:var(--danger);cursor:pointer;">✕</button></td>
+            </tr>
+        `).join('');
+
+        document.getElementById('cartQtyTotal').innerText = cart.reduce((s, i) => s + i.qty, 0);
+        document.getElementById('cartTotal').innerText = getCartTotal().toLocaleString();
+        calcChange();
+    }
+
+    function calcChange() {
+        const total = getCartTotal();
+        const received = parseInt(document.getElementById('cashReceived').value) || 0;
+        const change = received > total ? received - total : 0;
+        document.getElementById('changeAmount').innerText = change.toLocaleString() + " Ks";
+    }
+
+    // --- Telegram API ---
+    async function sendTelegram(text, toastId = 'posStatus') {
+        if (!settings.botToken || !settings.chatId) {
+            showToast(toastId, "⚠️ Settings ထဲတွင် Bot Token နှင့် Chat ID အရင်ထည့်ပါ။", "err");
+            return false;
+        }
+        showToast(toastId, "Telegram သို့ ပို့နေပါသည်...", "info");
+        try {
+            const res = await fetch(`https://api.telegram.org/bot${settings.botToken}/sendMessage`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    chat_id: settings.chatId,
+                    text: text,
+                    parse_mode: 'HTML'
+                })
+            });
+            const data = await res.json();
+            if (data.ok) {
+                showToast(toastId, "✅ Telegram သို့ ပို့ပြီးပါပြီ။", "ok");
+                return true;
+            } else {
+                throw new Error(data.description);
+            }
+        } catch (err) {
+            showToast(toastId, "❌ မပို့နိုင်ပါ: " + err.message, "err");
+            return false;
+        }
+    }
+
+    async function checkout() {
+        if (cart.length === 0) return alert("ဘောက်ချာထဲတွင် ပစ္စည်းမရှိပါ။");
+
+        const total = getCartTotal();
+        const method = document.getElementById('paymentMethod').value;
+        const received = parseInt(document.getElementById('cashReceived').value) || total;
+        const change = received > total ? received - total : 0;
+        const now = new Date();
+        const timeStr = now.toLocaleString('my-MM');
+
+        // Stock နုတ်ခြင်းနှင့် လက်ကျန်နည်းပစ္စည်းစစ်ခြင်း
+        let lowStockAlerts = [];
+        cart.forEach(item => {
+            const prod = products.find(p => p.id === item.id);
+            if (prod) {
+                prod.stock -= item.qty;
+                if (prod.stock <= 5) lowStockAlerts.push(`${prod.name} (ကျန်: ${prod.stock})`);
+            }
+        });
+
+        // အရောင်းမှတ်တမ်း သိမ်းခြင်း
+        const saleRecord = {
+            id: Date.now(),
+            date: now.toDateString(),
+            time: timeStr,
+            items: [...cart],
+            total,
+            method
+        };
+        sales.unshift(saleRecord);
+        saveAll();
+
+        // Telegram Message တည်ဆောက်ခြင်း
+        let msg = `<b>🧾 ${settings.shopName} - အရောင်းဘောက်ချာ</b>\n`;
+        msg += `🕒 ${timeStr}\n`;
+        msg += `💳 ငွေပေးချေမှု: ${method}\n`;
+        msg += `━━━━━━━━━━━━━━━━\n`;
+        cart.forEach(i => {
+            msg += `• ${i.name} x ${i.qty} = ${(i.price * i.qty).toLocaleString()} Ks\n`;
+        });
+        msg += `━━━━━━━━━━━━━━━━\n`;
+        msg += `<b>💰 စုစုပေါင်း: ${total.toLocaleString()} Ks</b>\n`;
+        if (received > total) {
+            msg += `ပေးငွေ: ${received.toLocaleString()} Ks | ပြန်အမ်း: ${change.toLocaleString()} Ks\n`;
+        }
+        if (lowStockAlerts.length > 0) {
+            msg += `\n⚠️ <b>လက်ကျန်နည်းသတိပေးချက်:</b>\n${lowStockAlerts.join('\n')}`;
+        }
+
+        await sendTelegram(msg, 'posStatus');
+        clearCart();
+        renderPOSProducts();
+    }
+
+    async function sendDailySummary() {
+        const todayStr = new Date().toDateString();
+        const todaySales = sales.filter(s => s.date === todayStr);
+        if (todaySales.length === 0) return alert("ယနေ့ အရောင်းစာရင်း မရှိသေးပါ။");
+
+        const totalRev = todaySales.reduce((s, x) => s + x.total, 0);
+        const lowItems = products.filter(p => p.stock <= 5);
+
+        let msg = `<b>📊 ${settings.shopName} - ယနေ့စာရင်းချုပ်</b>\n`;
+        msg += `📅 ${new Date().toLocaleDateString('my-MM')}\n`;
+        msg += `━━━━━━━━━━━━━━━━\n`;
+        msg += `🧾 ဘောက်ချာအရေအတွက်: ${todaySales.length} စောင်\n`;
+        msg += `<b>💵 စုစုပေါင်းရောင်းရငွေ: ${totalRev.toLocaleString()} Ks</b>\n`;
+        if (lowItems.length > 0) {
+            msg += `\n⚠️ <b>ပြန်ဖြည့်ရန်လိုသော ပစ္စည်း (${lowItems.length} မျိုး):</b>\n`;
+            lowItems.forEach(p => { msg += `- ${p.name}: ${p.stock} ကျန်\n`; });
+        }
+        await sendTelegram(msg, 'posStatus');
+    }
+
+    // --- Inventory Functions ---
+    function addProduct() {
+        const barcode = document.getElementById('invBarcode').value.trim();
+        const name = document.getElementById('invName').value.trim();
+        const price = parseInt(document.getElementById('invPrice').value);
+        const stock = parseInt(document.getElementById('invStock').value);
+
+        if (!name || isNaN(price) || isNaN(stock)) {
+            return alert("ပစ္စည်းအမည်၊ ဈေးနှုန်းနှင့် လက်ကျန်တို့ကို ပြည့်စုံစွာထည့်ပါ။");
+        }
+
+        products.push({ id: Date.now(), barcode, name, price, stock });
+        saveAll();
+        document.getElementById('invBarcode').value = '';
+        document.getElementById('invName').value = '';
+        document.getElementById('invPrice').value = '';
+        document.getElementById('invStock').value = '';
+        renderInventory();
+        renderPOSProducts();
+    }
+
+    function addStock(id) {
+        const prod = products.find(p => p.id === id);
+        const add = parseInt(prompt(`"${prod.name}" အတွက် ထပ်ဖြည့်မည့် အရေအတွက်:`, "10"));
+        if (!isNaN(add) && add > 0) {
+            prod.stock += add;
+            saveAll();
+            renderInventory();
+            renderPOSProducts();
+        }
+    }
+
+    function deleteProduct(id) {
+        if (confirm("ဤပစ္စည်းကို ဖျက်မှာ သေချာပါသလား?")) {
+            products = products.filter(p => p.id !== id);
+            saveAll();
+            renderInventory();
+            renderPOSProducts();
+        }
+    }
+
+    function renderInventory() {
+        const tbody = document.getElementById('inventoryBody');
+        tbody.innerHTML = products.map(p => `
+            <tr>
+                <td>${p.barcode || '-'}</td>
+                <td><strong>${p.name}</strong></td>
+                <td>${p.price.toLocaleString()} Ks</td>
+                <td>${p.stock}</td>
+                <td>${p.stock <= 5 ? '<span class="badge badge-low">နည်းနေသည်</span>' : '<span class="badge badge-ok">လုံလောက်</span>'}</td>
+                <td>
+                    <button class="btn btn-primary" style="padding:4px 8px; font-size:12px;" onclick="addStock(${p.id})">+Stock</button>
+                    <button class="btn btn-danger" style="padding:4px 8px; font-size:12px;" onclick="deleteProduct(${p.id})">ဖျက်</button>
+                </td>
+            </tr>
+        `).join('');
+    }
+
+    // --- Reports ---
+    function renderReports() {
+        const todayStr = new Date().toDateString();
+        const todaySales = sales.filter(s => s.date === todayStr);
+        const rev = todaySales.reduce((s, x) => s + x.total, 0);
+        const lowCount = products.filter(p => p.stock <= 5).length;
+
+        document.getElementById('statBills').innerText = todaySales.length;
+        document.getElementById('statRevenue').innerText = rev.toLocaleString() + " Ks";
+        document.getElementById('statLowStock').innerText = lowCount;
+
+        const tbody = document.getElementById('salesHistoryBody');
+        tbody.innerHTML = sales.slice(0, 50).map(s => `
+            <tr>
+                <td>${s.time}</td>
+                <td>${s.items.map(i => `${i.name} (x${i.qty})`).join(', ')}</td>
+                <td>${s.method}</td>
+                <td style="text-align:right;"><strong>${s.total.toLocaleString()} Ks</strong></td>
+            </tr>
+        `).join('') || '<tr><td colspan="4" style="text-align:center;color:var(--muted);">အရောင်းမှတ်တမ်း မရှိသေးပါ။</td></tr>';
+    }
+
+    function resetSalesHistory() {
+        if (confirm("အရောင်းမှတ်တမ်းအားလုံးကို ရှင်းပစ်မှာ သေချာပါသလား?")) {
+            sales = [];
+            saveAll();
+            renderReports();
+        }
+    }
+
+    // --- Settings ---
+    function loadSettingsForm() {
+        document.getElementById('setShopName').value = settings.shopName;
+        document.getElementById('setBotToken').value = settings.botToken;
+        document.getElementById('setChatId').value = settings.chatId;
+    }
+
+    function saveSettings() {
+        settings.shopName = document.getElementById('setShopName').value.trim() || "ကုန်စုံဆိုင် POS";
+        settings.botToken = document.getElementById('setBotToken').value.trim();
+        settings.chatId = document.getElementById('setChatId').value.trim();
+        saveAll();
+        document.getElementById('shopHeaderName').innerText = "🛒 " + settings.shopName;
+        showToast('settingsStatus', "✅ Settings သိမ်းဆည်းပြီးပါပြီ။", "ok");
+    }
+
+    async function testTelegram() {
+        saveSettings();
+        await sendTelegram(`✅ <b>${settings.shopName}</b> POS နှင့် Telegram ချိတ်ဆက်မှု အောင်မြင်ပါသည်။`, 'settingsStatus');
+    }
+
+    // --- Init ---
+    document.getElementById('shopHeaderName').innerText = "🛒 " + settings.shopName;
+    renderPOSProducts();
+</script>
+</body>
+</html>
