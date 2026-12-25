@@ -3,69 +3,57 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>ကုန်စုံဆိုင် POS</title>
+  <title>ကုန်စုံဆိုင် POS v2</title>
   <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
   <style>
     :root { --blue:#1d6fe8; --green:#198754; --red:#dc3545; --amber:#d97706; --bg:#f3f5f8; --card:#fff; --border:#dde2e8; }
     * { box-sizing:border-box; font-family:system-ui,-apple-system,sans-serif; }
     body { margin:0; background:var(--bg); color:#1f2937; }
-    header { background:var(--blue); color:#fff; padding:14px 16px; font-size:20px; font-weight:700; }
+    header { background:var(--blue); color:#fff; padding:14px 16px; font-size:20px; font-weight:700; display:flex; justify-content:space-between; align-items:center; }
     .tabs { display:flex; gap:8px; padding:10px 12px; background:var(--blue); overflow-x:auto; }
     .tab-btn { border:0; border-radius:8px; padding:9px 14px; font-weight:600; cursor:pointer; background:rgba(255,255,255,.22); color:#fff; white-space:nowrap; }
     .tab-btn.active { background:#fff; color:var(--blue); }
-    .container { max-width:960px; margin:12px auto; padding:0 12px 40px; }
+    .container { max-width:980px; margin:12px auto; padding:0 12px 40px; }
     .card { background:var(--card); border:1px solid var(--border); border-radius:12px; padding:14px; margin-bottom:12px; }
-    .grid-pos { display:grid; grid-template-columns:1.2fr 1fr; gap:12px; }
+    .grid-pos { display:grid; grid-template-columns:1.25fr 1fr; gap:12px; }
     @media (max-width:760px){ .grid-pos { grid-template-columns:1fr; } }
     .products-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(135px,1fr)); gap:10px; margin-top:10px; }
-    .p-card { border:1px solid var(--border); border-radius:10px; padding:8px; background:#fff; cursor:pointer; text-align:left; }
-    .p-card img, .thumb { width:100%; height:92px; object-fit:cover; border-radius:8px; background:#eef2f6; display:block; }
+    .p-card { border:1px solid var(--border); border-radius:10px; padding:8px; background:#fff; cursor:pointer; text-align:left; position:relative; }
+    .p-card.low-stock { border-color:var(--amber); background:#fffbeb; }
+    .p-card img, .thumb { width:100%; height:90px; object-fit:cover; border-radius:8px; background:#eef2f6; display:block; }
     .thumb-sm { width:48px; height:48px; object-fit:cover; border-radius:6px; background:#eef2f6; }
-    .row { display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:8px; margin-bottom:8px; }
+    .badge { display:inline-block; font-size:11px; font-weight:700; padding:2px 6px; border-radius:99px; background:#e2e8f0; color:#334155; }
+    .badge-warn { background:#fef3c7; color:#b45309; }
+    .badge-cat { background:#dbeafe; color:#1e40af; }
+    .chips { display:flex; gap:6px; overflow-x:auto; padding:6px 0; }
+    .chip { border:1px solid var(--border); background:#fff; color:#334155; border-radius:99px; padding:6px 12px; font-size:13px; font-weight:600; cursor:pointer; white-space:nowrap; }
+    .chip.active { background:var(--blue); color:#fff; border-color:var(--blue); }
+    .chip.warn.active { background:var(--amber); border-color:var(--amber); color:#fff; }
+    .row { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:8px; margin-bottom:8px; }
     .barcode-row { display:flex; gap:8px; align-items:center; }
     .barcode-row input { flex:1; }
-    input, select { width:100%; padding:10px; border:1px solid #cbd5e1; border-radius:8px; font-size:15px; }
+    input, select, textarea { width:100%; padding:10px; border:1px solid #cbd5e1; border-radius:8px; font-size:15px; }
+    textarea { resize:vertical; min-height:58px; }
     .btn { border:0; border-radius:8px; padding:10px 14px; font-weight:700; cursor:pointer; color:#fff; white-space:nowrap; }
     .btn-scanner {
-      width:100%;
-      padding:18px 16px;
-      font-size:20px;
-      font-weight:800;
-      border-radius:14px;
-      background:linear-gradient(135deg, #0f172a, #1e293b);
-      color:#fff;
-      border:2px solid #38bdf8;
-      box-shadow:0 6px 18px rgba(15,23,42,.18);
-      display:flex;
-      align-items:center;
-      justify-content:center;
-      gap:10px;
-      margin-bottom:10px;
-      cursor:pointer;
+      width:100%; padding:16px; font-size:19px; font-weight:800; border-radius:14px;
+      background:linear-gradient(135deg,#0f172a,#1e293b); color:#fff; border:2px solid #38bdf8;
+      box-shadow:0 6px 18px rgba(15,23,42,.18); display:flex; align-items:center; justify-content:center; gap:10px; margin-bottom:10px; cursor:pointer;
     }
-    .btn-scanner:active { transform:scale(0.99); }
     .btn-scan-inline {
-      background:#0f172a;
-      color:#fff;
-      border:1.5px solid #38bdf8;
-      border-radius:8px;
-      padding:10px 12px;
-      font-weight:700;
-      font-size:14px;
-      cursor:pointer;
-      display:inline-flex;
-      align-items:center;
-      gap:6px;
-      white-space:nowrap;
+      background:#0f172a; color:#fff; border:1.5px solid #38bdf8; border-radius:8px;
+      padding:10px 12px; font-weight:700; font-size:14px; cursor:pointer; display:inline-flex; align-items:center; gap:6px; white-space:nowrap;
     }
     .btn-blue { background:var(--blue); }
     .btn-green { background:var(--green); }
     .btn-red { background:var(--red); }
+    .btn-amber { background:var(--amber); }
     .btn-gray { background:#64748b; }
     .btn-sm { padding:6px 10px; font-size:13px; }
     .full { width:100%; }
     .stack { display:flex; flex-direction:column; gap:8px; }
     .flex { display:flex; gap:8px; align-items:center; }
+    .between { display:flex; justify-content:space-between; align-items:center; }
     table { width:100%; border-collapse:collapse; font-size:14px; }
     th, td { border-bottom:1px solid var(--border); padding:8px 6px; text-align:left; vertical-align:middle; }
     .status { padding:10px 12px; border-radius:8px; margin-bottom:10px; font-weight:600; display:none; }
@@ -76,10 +64,21 @@
     .modal { background:#fff; border-radius:12px; padding:16px; width:100%; max-width:460px; max-height:90vh; overflow-y:auto; }
     .muted { color:#64748b; font-size:13px; }
     #qrReader { width:100%; border-radius:10px; overflow:hidden; background:#0f172a; min-height:240px; }
+    .receipt-box { border:1px dashed #94a3b8; border-radius:8px; padding:14px; font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:13px; background:#fff; }
+    .receipt-line { display:flex; justify-content:space-between; margin:4px 0; }
+    @media print {
+      body * { visibility:hidden; }
+      #receiptPrintArea, #receiptPrintArea * { visibility:visible; }
+      #receiptPrintArea { position:fixed; left:0; top:0; width:100%; border:0; }
+      .no-print { display:none !important; }
+    }
   </style>
 </head>
 <body>
-  <header>🛒 ကုန်စုံဆိုင် POS</header>
+  <header>
+    <span>🛒 ကုန်စုံဆိုင် POS</span>
+    <span id="headerAlert" class="badge badge-warn" style="display:none;cursor:pointer;" onclick="jumpLowStock()"></span>
+  </header>
   <div class="tabs">
     <button class="tab-btn active" onclick="switchTab('pos', this)">🧾 အရောင်း</button>
     <button class="tab-btn" onclick="switchTab('inv', this)">📦 ကုန်ပစ္စည်း</button>
@@ -96,20 +95,48 @@
         <button type="button" class="btn-scanner" onclick="openScannerModal('pos')">
           📷 BARCODE / QR SCANNER
         </button>
-        <h3 style="margin:0 0 8px;">ကုန်ပစ္စည်းရွေးချယ်ရန်</h3>
         <input id="posSearch" placeholder="🔍 ပစ္စည်းအမည် သို့မဟုတ် Barcode ရှာပါ" oninput="renderPosGrid()" />
+        <div id="posCategoryChips" class="chips"></div>
         <div id="posGrid" class="products-grid"></div>
       </div>
 
       <div class="card stack">
-        <h3 style="margin:0;">လက်ရှိဘောက်ချာ</h3>
+        <div class="between">
+          <h3 style="margin:0;">လက်ရှိဘောက်ချာ</h3>
+          <span id="nextReceiptBadge" class="badge badge-cat">RCP-0001</span>
+        </div>
         <table>
           <thead><tr><th>ပစ္စည်း</th><th>ခုရေ</th><th>သင့်ငွေ</th><th></th></tr></thead>
           <tbody id="cartBody"></tbody>
         </table>
-        <div class="flex" style="justify-content:space-between;font-weight:700;font-size:18px;">
+
+        <!-- Discount & Tax -->
+        <div class="row" style="margin-bottom:0;">
+          <div>
+            <label class="muted">လျှော့ဈေး (Discount)</label>
+            <div class="flex" style="gap:4px;">
+              <input id="discountValue" type="number" min="0" value="0" oninput="renderCart()" style="padding:8px;" />
+              <select id="discountType" onchange="renderCart()" style="width:76px;padding:8px;">
+                <option value="ks">Ks</option>
+                <option value="pct">%</option>
+              </select>
+            </div>
+          </div>
+          <div>
+            <label class="muted">အခွန် (Tax %)</label>
+            <input id="taxPercent" type="number" min="0" value="0" oninput="renderCart()" style="padding:8px;" />
+          </div>
+        </div>
+
+        <div class="muted stack" style="gap:2px;font-size:13px;">
+          <div class="between"><span>Subtotal:</span><span id="subTotalText">0 Ks</span></div>
+          <div class="between"><span>Discount:</span><span id="discountText">- 0 Ks</span></div>
+          <div class="between"><span>Tax:</span><span id="taxText">+ 0 Ks</span></div>
+        </div>
+        <div class="between" style="font-weight:700;font-size:18px;border-top:1px solid var(--border);padding-top:6px;">
           <span>ကျသင့်ငွေ:</span><span id="cartTotal" style="color:var(--green);">0 Ks</span>
         </div>
+
         <div class="row">
           <input id="paidInput" type="number" min="0" placeholder="ပေးငွေ (Ks)" oninput="calcChange()" />
           <input id="changeBox" readonly value="ပြန်အမ်း: 0 Ks" />
@@ -128,14 +155,22 @@
         <h3 style="margin:0 0 10px;">ကုန်ပစ္စည်းအသစ်ထည့်ရန်</h3>
         <div class="row">
           <input id="pName" placeholder="ပစ္စည်းအမည် *" />
+          <input id="pCategory" placeholder="အမျိုးအစား (ဥပမာ - အချိုရည်)" />
+        </div>
+        <div class="row">
           <div class="barcode-row">
             <input id="pBarcode" placeholder="Barcode (ရွေးချယ်နိုင်)" />
             <button type="button" class="btn-scan-inline" onclick="openScannerModal('add')">📷 Scan</button>
           </div>
+          <input id="pPrice" type="number" min="0" placeholder="ရောင်းဈေး (Ks) *" />
         </div>
         <div class="row">
-          <input id="pPrice" type="number" min="0" placeholder="ရောင်းဈေး (Ks) *" />
           <input id="pStock" type="number" min="0" placeholder="လက်ကျန် *" />
+          <input id="pLowStock" type="number" min="0" value="5" placeholder="လက်ကျန်နည်း သတိပေး (Low-stock)" />
+        </div>
+        <div style="margin-bottom:8px;">
+          <label class="muted">Variants / Sizes (ရွေးချယ်နိုင် — ဥပမာ: <code>S:1500, M:2000, L:2500</code>)</label>
+          <input id="pVariants" placeholder="S:1500, M:2000, L:2500" />
         </div>
         <div class="row">
           <input id="pImage" type="file" accept="image/*" onchange="previewNewImage(this)" />
@@ -145,9 +180,12 @@
       </div>
 
       <div class="card">
-        <h3 style="margin:0 0 10px;">ကုန်ပစ္စည်းစာရင်း</h3>
+        <div class="between" style="margin-bottom:8px;">
+          <h3 style="margin:0;">ကုန်ပစ္စည်းစာရင်း</h3>
+          <button id="invLowFilterBtn" class="chip warn" onclick="toggleInvLowFilter()">⚠️ လက်ကျန်နည်းတာပဲ</button>
+        </div>
         <table>
-          <thead><tr><th>ပုံ</th><th>အမည်</th><th>ဈေး</th><th>လက်ကျန်</th><th>လုပ်ဆောင်ချက်</th></tr></thead>
+          <thead><tr><th>ပုံ</th><th>အမည် / အမျိုးအစား</th><th>ဈေး</th><th>လက်ကျန်</th><th>လုပ်ဆောင်ချက်</th></tr></thead>
           <tbody id="invBody"></tbody>
         </table>
       </div>
@@ -158,7 +196,7 @@
       <div class="card">
         <h3 style="margin:0 0 10px;">အရောင်းမှတ်တမ်း</h3>
         <table>
-          <thead><tr><th>အချိန်</th><th>ပစ္စည်းများ</th><th>စုစုပေါင်း</th></tr></thead>
+          <thead><tr><th>ဘောက်ချာ / အချိန်</th><th>ပစ္စည်းများ</th><th>စုစုပေါင်း</th><th></th></tr></thead>
           <tbody id="logsBody"></tbody>
         </table>
       </div>
@@ -167,8 +205,9 @@
     <!-- Settings -->
     <section id="tab-settings" style="display:none;">
       <div class="card stack">
-        <h3 style="margin:0;">Telegram ဆက်တင်များ</h3>
+        <h3 style="margin:0;">Telegram & ဆိုင်ဆက်တင်များ</h3>
         <input id="shopName" placeholder="ဆိုင်နာမည် (ဥပမာ - ကုန်စုံဆိုင်)" />
+        <input id="defaultTax" type="number" min="0" placeholder="ပုံမှန် Tax % (ဥပမာ - 5)" />
         <input id="botToken" placeholder="Bot Token" />
         <input id="chatId" placeholder="Chat ID" />
         <div class="flex">
@@ -179,10 +218,36 @@
     </section>
   </div>
 
+  <!-- Variant Picker Modal -->
+  <div id="variantModal" class="modal-backdrop">
+    <div class="modal stack">
+      <div class="between">
+        <h3 id="variantTitle" style="margin:0;">Variant ရွေးပါ</h3>
+        <button class="btn btn-gray btn-sm" onclick="closeVariantModal()">ပိတ်</button>
+      </div>
+      <div id="variantOptions" class="stack"></div>
+    </div>
+  </div>
+
+  <!-- Receipt Preview Modal -->
+  <div id="receiptModal" class="modal-backdrop">
+    <div class="modal stack">
+      <div class="between no-print">
+        <h3 style="margin:0;">🧾 ဘောက်ချာ Preview</h3>
+        <button class="btn btn-gray btn-sm" onclick="closeReceiptModal()">ပိတ်</button>
+      </div>
+      <div id="receiptPrintArea" class="receipt-box"></div>
+      <div class="flex no-print">
+        <button class="btn btn-blue full" onclick="window.print()">🖨️ Print / PDF</button>
+        <button class="btn btn-green full" onclick="closeReceiptModal()">ပြီးပါပြီ</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Scanner Modal -->
   <div id="scannerModal" class="modal-backdrop">
     <div class="modal stack">
-      <div class="flex" style="justify-content:space-between;">
+      <div class="between">
         <h3 id="scannerTitle" style="margin:0;">📷 Barcode / QR Scanner</h3>
         <button type="button" class="btn btn-red btn-sm" onclick="closeScannerModal()">ပိတ်မည်</button>
       </div>
@@ -198,6 +263,8 @@
       <input type="hidden" id="editId" />
       <label class="muted">ပစ္စည်းအမည်</label>
       <input id="editName" />
+      <label class="muted">အမျိုးအစား (Category)</label>
+      <input id="editCategory" />
       <label class="muted">Barcode</label>
       <div class="barcode-row">
         <input id="editBarcode" />
@@ -213,6 +280,10 @@
           <input id="editStock" type="number" min="0" />
         </div>
       </div>
+      <label class="muted">လက်ကျန်နည်း သတိပေး (Low-stock threshold)</label>
+      <input id="editLowStock" type="number" min="0" />
+      <label class="muted">Variants (ဥပမာ: S:1500, M:2000)</label>
+      <input id="editVariants" />
       <label class="muted">ပုံပြောင်းရန်</label>
       <input id="editImage" type="file" accept="image/*" onchange="previewEditImage(this)" />
       <div class="flex">
@@ -233,14 +304,19 @@
 
     let products = JSON.parse(localStorage.getItem(KEY_P) || '[]');
     let logs = JSON.parse(localStorage.getItem(KEY_L) || '[]');
-    let settings = JSON.parse(localStorage.getItem(KEY_S) || '{"shopName":"ကုန်စုံဆိုင်","botToken":"","chatId":""}');
+    let settings = JSON.parse(localStorage.getItem(KEY_S) || '{"shopName":"ကုန်စုံဆိုင်","botToken":"","chatId":"","defaultTax":0,"receiptSeq":1}');
+    if (!settings.receiptSeq) settings.receiptSeq = logs.length + 1;
+
     let cart = [];
     let newImageData = '';
     let editImageData = '';
     let qrScanner = null;
     let isScanning = false;
     let scanTarget = 'pos';
+    let selectedCategory = 'ALL';
+    let invLowOnly = false;
 
+    function fmtReceipt(num) { return 'RCP-' + String(num).padStart(4, '0'); }
     function notify(msg, isErr = false) {
       const box = document.getElementById('statusBox');
       box.textContent = msg;
@@ -259,6 +335,21 @@
       }
     }
 
+    function parseVariants(str) {
+      if (!str || !str.trim()) return [];
+      return str.split(',').map(part => {
+        const [name, priceStr] = part.split(':').map(s => (s || '').trim());
+        const price = Number(priceStr);
+        if (!name || isNaN(price)) return null;
+        return { name, price };
+      }).filter(Boolean);
+    }
+
+    function isLowStock(p) {
+      const th = (p.lowStock !== undefined && p.lowStock !== '') ? Number(p.lowStock) : 5;
+      return Number(p.stock) <= th;
+    }
+
     function switchTab(name, btn) {
       if (name !== 'pos') closeScannerModal();
       ['pos','inv','logs','settings'].forEach(t => {
@@ -269,21 +360,25 @@
       renderAll();
     }
 
+    function jumpLowStock() {
+      invLowOnly = true;
+      const invTab = document.querySelectorAll('.tab-btn')[1];
+      switchTab('inv', invTab);
+    }
+
+    function toggleInvLowFilter() {
+      invLowOnly = !invLowOnly;
+      renderInv();
+    }
+
     async function openScannerModal(target = 'pos') {
       scanTarget = target;
-      if (typeof Html5Qrcode === 'undefined') {
-        return notify('Scanner library ခေါ်မရပါ။ အင်တာနက်ချိတ်ဆက်မှုကို စစ်ပါ။', true);
-      }
-      const titleMap = {
-        pos: '📷 Barcode / QR Scanner (အရောင်း)',
-        add: '📷 Barcode / QR Scanner (ပစ္စည်းအသစ်)',
-        edit: '📷 Barcode / QR Scanner (ပြင်ဆင်ရန်)'
-      };
-      document.getElementById('scannerTitle').textContent = titleMap[target] || '📷 Barcode / QR Scanner';
+      if (typeof Html5Qrcode === 'undefined') return notify('Scanner library ခေါ်မရပါ။ အင်တာနက်စစ်ပါ။', true);
+      const titleMap = { pos:'📷 Scanner (အရောင်း)', add:'📷 Scanner (ပစ္စည်းအသစ်)', edit:'📷 Scanner (ပြင်ဆင်ရန်)' };
+      document.getElementById('scannerTitle').textContent = titleMap[target] || '📷 Scanner';
       document.getElementById('scannerModal').classList.add('open');
       document.getElementById('scanHint').textContent = 'ကင်မရာ ဖွင့်နေပါသည်...';
       if (isScanning) return;
-
       try {
         qrScanner = new Html5Qrcode('qrReader');
         isScanning = true;
@@ -308,36 +403,19 @@
     async function closeScannerModal() {
       document.getElementById('scannerModal').classList.remove('open');
       if (qrScanner && isScanning) {
-        try {
-          await qrScanner.stop();
-          await qrScanner.clear();
-        } catch (_) {}
+        try { await qrScanner.stop(); await qrScanner.clear(); } catch (_) {}
       }
-      qrScanner = null;
-      isScanning = false;
+      qrScanner = null; isScanning = false;
     }
 
     function handleScannedCode(code) {
-      if (scanTarget === 'add') {
-        document.getElementById('pBarcode').value = code;
-        notify(`Barcode ထည့်ပြီးပါပြီ: ${code}`);
-        return;
-      }
-      if (scanTarget === 'edit') {
-        document.getElementById('editBarcode').value = code;
-        notify(`Edit Barcode ပြောင်းပြီးပါပြီ: ${code}`);
-        return;
-      }
-
+      if (scanTarget === 'add') { document.getElementById('pBarcode').value = code; return notify('Barcode ထည့်ပြီးပါပြီ: ' + code); }
+      if (scanTarget === 'edit') { document.getElementById('editBarcode').value = code; return notify('Edit Barcode ပြောင်းပြီးပါပြီ: ' + code); }
       document.getElementById('posSearch').value = code;
       renderPosGrid();
       const matched = products.find(p => (p.barcode || '').trim().toLowerCase() === code.toLowerCase());
-      if (matched) {
-        addToCart(matched.id);
-        notify(`Scan ဖတ်ပြီး ဘောက်ချာထဲ ထည့်လိုက်ပါပြီ: ${matched.name} (${code})`);
-      } else {
-        notify(`Code (${code}) ဖတ်မိပါသည်။ Barcode ကိုက်ညီတဲ့ ပစ္စည်း မတွေ့သေးပါ။`, true);
-      }
+      if (matched) { onProductClick(matched.id); notify(`Scan ဖတ်မိပါပြီ: ${matched.name} (${code})`); }
+      else notify(`Code (${code}) နဲ့ ကိုက်ညီတဲ့ ပစ္စည်း မတွေ့သေးပါ။`, true);
     }
 
     function compressImage(file, maxSize = 320, quality = 0.72) {
@@ -353,11 +431,9 @@
             canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
             resolve(canvas.toDataURL('image/jpeg', quality));
           };
-          img.onerror = reject;
-          img.src = reader.result;
+          img.onerror = reject; img.src = reader.result;
         };
-        reader.onerror = reject;
-        reader.readAsDataURL(file);
+        reader.onerror = reject; reader.readAsDataURL(file);
       });
     }
 
@@ -365,54 +441,47 @@
       const f = input.files && input.files[0];
       if (!f) { newImageData = ''; document.getElementById('pImagePreview').style.display='none'; return; }
       newImageData = await compressImage(f);
-      const el = document.getElementById('pImagePreview');
-      el.src = newImageData; el.style.display = 'block';
+      const el = document.getElementById('pImagePreview'); el.src = newImageData; el.style.display = 'block';
     }
-
     async function previewEditImage(input) {
-      const f = input.files && input.files[0];
-      if (!f) return;
+      const f = input.files && input.files[0]; if (!f) return;
       editImageData = await compressImage(f);
-      const el = document.getElementById('editPreview');
-      el.src = editImageData; el.style.display = 'block';
+      const el = document.getElementById('editPreview'); el.src = editImageData; el.style.display = 'block';
     }
-
     function removeEditImage() {
-      editImageData = '';
-      document.getElementById('editImage').value = '';
-      const el = document.getElementById('editPreview');
-      el.src = ''; el.style.display = 'none';
+      editImageData = ''; document.getElementById('editImage').value = '';
+      const el = document.getElementById('editPreview'); el.src = ''; el.style.display = 'none';
     }
 
     function addProduct() {
       const name = document.getElementById('pName').value.trim();
+      const category = document.getElementById('pCategory').value.trim() || 'အထွေထွေ';
       const barcode = document.getElementById('pBarcode').value.trim();
       const price = Number(document.getElementById('pPrice').value);
       const stock = Number(document.getElementById('pStock').value);
+      const lowStock = Number(document.getElementById('pLowStock').value || 5);
+      const variants = document.getElementById('pVariants').value.trim();
       if (!name || isNaN(price) || price < 0 || document.getElementById('pStock').value === '' || isNaN(stock)) {
         return notify('ပစ္စည်းအမည်၊ ရောင်းဈေး နဲ့ လက်ကျန်ကို မှန်ကန်စွာ ထည့်ပါ။', true);
       }
-      products.unshift({ id: Date.now().toString(), name, barcode, price, stock, image: newImageData });
+      products.unshift({ id: Date.now().toString(), name, category, barcode, price, stock, lowStock, variants, image: newImageData });
       if (!persist()) return;
-      document.getElementById('pName').value = '';
-      document.getElementById('pBarcode').value = '';
-      document.getElementById('pPrice').value = '';
-      document.getElementById('pStock').value = '';
-      document.getElementById('pImage').value = '';
-      newImageData = '';
-      document.getElementById('pImagePreview').style.display = 'none';
-      notify('ပစ္စည်း ထည့်ပြီးပါပြီ။');
-      renderAll();
+      ['pName','pCategory','pBarcode','pPrice','pStock','pVariants','pImage'].forEach(id => document.getElementById(id).value = '');
+      document.getElementById('pLowStock').value = 5;
+      newImageData = ''; document.getElementById('pImagePreview').style.display = 'none';
+      notify('ပစ္စည်း ထည့်ပြီးပါပြီ။'); renderAll();
     }
 
     function openEditModal(id) {
-      const p = products.find(x => x.id === id);
-      if (!p) return;
+      const p = products.find(x => x.id === id); if (!p) return;
       document.getElementById('editId').value = p.id;
       document.getElementById('editName').value = p.name;
+      document.getElementById('editCategory').value = p.category || '';
       document.getElementById('editBarcode').value = p.barcode || '';
       document.getElementById('editPrice').value = p.price;
       document.getElementById('editStock').value = p.stock;
+      document.getElementById('editLowStock').value = p.lowStock !== undefined ? p.lowStock : 5;
+      document.getElementById('editVariants').value = p.variants || '';
       document.getElementById('editImage').value = '';
       editImageData = p.image || '';
       const el = document.getElementById('editPreview');
@@ -420,200 +489,281 @@
       document.getElementById('editModal').classList.add('open');
     }
 
-    function closeEditModal() {
-      closeScannerModal();
-      document.getElementById('editModal').classList.remove('open');
-    }
+    function closeEditModal() { closeScannerModal(); document.getElementById('editModal').classList.remove('open'); }
 
     function saveEditProduct() {
       const id = document.getElementById('editId').value;
-      const p = products.find(x => x.id === id);
-      if (!p) return;
+      const p = products.find(x => x.id === id); if (!p) return;
       const name = document.getElementById('editName').value.trim();
       const price = Number(document.getElementById('editPrice').value);
       const stock = Number(document.getElementById('editStock').value);
-      if (!name || isNaN(price) || price < 0 || isNaN(stock) || stock < 0) {
-        return notify('ပြင်ဆင်မည့် အချက်အလက်များ မှန်ကန်စွာ ထည့်ပါ။', true);
-      }
+      if (!name || isNaN(price) || price < 0 || isNaN(stock) || stock < 0) return notify('အချက်အလက်များ မှန်ကန်စွာ ထည့်ပါ။', true);
       p.name = name;
+      p.category = document.getElementById('editCategory').value.trim() || 'အထွေထွေ';
       p.barcode = document.getElementById('editBarcode').value.trim();
-      p.price = price;
-      p.stock = stock;
+      p.price = price; p.stock = stock;
+      p.lowStock = Number(document.getElementById('editLowStock').value || 5);
+      p.variants = document.getElementById('editVariants').value.trim();
       p.image = editImageData;
       if (!persist()) return;
-      closeEditModal();
-      notify('ပစ္စည်း ပြင်ဆင်ပြီးပါပြီ။');
-      renderAll();
+      closeEditModal(); notify('ပစ္စည်း ပြင်ဆင်ပြီးပါပြီ။'); renderAll();
     }
 
-    function deleteProduct(id) {
-      products = products.filter(x => x.id !== id);
-      persist();
-      notify('ပစ္စည်း ဖျက်ပြီးပါပြီ။');
-      renderAll();
-    }
+    function deleteProduct(id) { products = products.filter(x => x.id !== id); persist(); notify('ပစ္စည်း ဖျက်ပြီးပါပြီ။'); renderAll(); }
 
-    function addToCart(id) {
+    function onProductClick(id) {
       const p = products.find(x => x.id === id);
       if (!p || p.stock <= 0) return notify('လက်ကျန် ကုန်နေပါသည်။', true);
-      const item = cart.find(x => x.id === id);
-      if (item) {
-        if (item.qty >= p.stock) return notify('လက်ကျန်ထက် ကျော်လွန်၍ မရပါ။', true);
-        item.qty++;
+      const vars = parseVariants(p.variants);
+      if (!vars.length) { addToCart(p, null, p.price); return; }
+      document.getElementById('variantTitle').textContent = p.name + ' — ရွေးပါ';
+      document.getElementById('variantOptions').innerHTML = vars.map(v => `
+        <button class="btn btn-blue full" onclick="selectVariant('${p.id}','${v.name.replace(/'/g,"\\'")}',${v.price})">
+          ${v.name} — ${v.price.toLocaleString()} Ks
+        </button>
+      `).join('');
+      document.getElementById('variantModal').classList.add('open');
+    }
+
+    function selectVariant(id, vName, vPrice) {
+      const p = products.find(x => x.id === id); if (!p) return;
+      addToCart(p, vName, vPrice); closeVariantModal();
+    }
+    function closeVariantModal() { document.getElementById('variantModal').classList.remove('open'); }
+
+    function addToCart(p, variantName, unitPrice) {
+      const key = p.id + '::' + (variantName || '');
+      const usedQty = cart.filter(x => x.productId === p.id).reduce((s, x) => s + x.qty, 0);
+      if (usedQty >= p.stock) return notify('လက်ကျန်ထက် ကျော်လွန်၍ မရပါ။', true);
+      const item = cart.find(x => x.key === key);
+      if (item) item.qty++;
+      else cart.push({ key, productId: p.id, name: variantName ? `${p.name} (${variantName})` : p.name, price: Number(unitPrice), qty: 1 });
+      renderCart();
+    }
+
+    function changeQty(key, delta) {
+      const item = cart.find(x => x.key === key); if (!item) return;
+      const p = products.find(x => x.id === item.productId); if (!p) return;
+      if (delta > 0) {
+        const usedQty = cart.filter(x => x.productId === p.id).reduce((s, x) => s + x.qty, 0);
+        if (usedQty + delta > p.stock) return notify('လက်ကျန်ထက် ကျော်လွန်၍ မရပါ။', true);
+        item.qty += delta;
       } else {
-        cart.push({ id: p.id, name: p.name, price: p.price, qty: 1 });
+        const next = item.qty + delta;
+        if (next <= 0) cart = cart.filter(x => x.key !== key);
+        else item.qty = next;
       }
       renderCart();
     }
 
-    function changeQty(id, delta) {
-      const item = cart.find(x => x.id === id);
-      const p = products.find(x => x.id === id);
-      if (!item || !p) return;
-      const next = item.qty + delta;
-      if (next <= 0) cart = cart.filter(x => x.id !== id);
-      else if (next <= p.stock) item.qty = next;
-      renderCart();
+    function clearCart() { cart = []; document.getElementById('discountValue').value = 0; renderCart(); }
+
+    function getTotals() {
+      const subtotal = cart.reduce((s, x) => s + x.price * x.qty, 0);
+      const discVal = Math.max(0, Number(document.getElementById('discountValue').value || 0));
+      const discType = document.getElementById('discountType').value;
+      const discount = Math.min(subtotal, discType === 'pct' ? Math.round(subtotal * discVal / 100) : discVal);
+      const afterDisc = Math.max(0, subtotal - discount);
+      const taxPct = Math.max(0, Number(document.getElementById('taxPercent').value || 0));
+      const tax = Math.round(afterDisc * taxPct / 100);
+      return { subtotal, discount, taxPct, tax, total: afterDisc + tax };
     }
 
-    function clearCart() { cart = []; renderCart(); }
-
     function calcChange() {
-      const total = cart.reduce((s, x) => s + x.price * x.qty, 0);
+      const { total } = getTotals();
       const paid = Number(document.getElementById('paidInput').value || 0);
       document.getElementById('changeBox').value = 'ပြန်အမ်း: ' + Math.max(0, paid - total).toLocaleString() + ' Ks';
     }
 
     async function sendTelegram(text) {
-      if (!settings.botToken || !settings.chatId) {
-        notify('Settings ထဲမှာ Bot Token နဲ့ Chat ID အရင်ထည့်ပါ။', true);
-        return false;
-      }
+      if (!settings.botToken || !settings.chatId) { notify('Settings ထဲမှာ Bot Token နဲ့ Chat ID အရင်ထည့်ပါ။', true); return false; }
       try {
         const res = await fetch(`https://api.telegram.org/bot${encodeURIComponent(settings.botToken)}/sendMessage`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ chat_id: settings.chatId, text })
+          method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ chat_id: settings.chatId, text })
         });
         const data = await res.json();
         if (!data.ok) throw new Error(data.description || 'Telegram error');
         return true;
-      } catch (e) {
-        notify('Telegram ပို့မရပါ: ' + e.message, true);
-        return false;
-      }
+      } catch (e) { notify('Telegram ပို့မရပါ: ' + e.message, true); return false; }
     }
 
     async function checkoutAndSend() {
       if (!cart.length) return notify('ဘောက်ချာထဲ ပစ္စည်းမရှိသေးပါ။', true);
-      const total = cart.reduce((s, x) => s + x.price * x.qty, 0);
+      const { subtotal, discount, taxPct, tax, total } = getTotals();
+      const paid = Number(document.getElementById('paidInput').value || total);
+      const change = Math.max(0, paid - total);
+      const receiptNo = fmtReceipt(settings.receiptSeq++);
+      const timeStr = new Date().toLocaleString('my-MM');
+
       cart.forEach(item => {
-        const p = products.find(x => x.id === item.id);
+        const p = products.find(x => x.id === item.productId);
         if (p) p.stock = Math.max(0, p.stock - item.qty);
       });
-      const timeStr = new Date().toLocaleString('my-MM');
-      logs.unshift({ time: timeStr, items: cart.map(x => `${x.name} x${x.qty}`).join(', '), total });
+
+      const logEntry = {
+        receiptNo, time: timeStr,
+        itemsList: cart.map(x => ({ name: x.name, qty: x.qty, price: x.price })),
+        items: cart.map(x => `${x.name} x${x.qty}`).join(', '),
+        subtotal, discount, taxPct, tax, total, paid, change
+      };
+      logs.unshift(logEntry);
       persist();
 
       const lines = [
-        `🧾 ${settings.shopName} ဘောက်ချာ`,
+        `🧾 ${settings.shopName} (${receiptNo})`,
         `⏰ ${timeStr}`,
-        ...cart.map(x => `• ${x.name} (${x.qty}) = ${(x.price * x.qty).toLocaleString()} Ks`),
+        ...cart.map(x => `• ${x.name} x${x.qty} = ${(x.price * x.qty).toLocaleString()} Ks`),
+        `Subtotal: ${subtotal.toLocaleString()} Ks`,
+        ...(discount > 0 ? [`Discount: -${discount.toLocaleString()} Ks`] : []),
+        ...(tax > 0 ? [`Tax (${taxPct}%): +${tax.toLocaleString()} Ks`] : []),
         `💰 စုစုပေါင်း: ${total.toLocaleString()} Ks`
       ].join('\n');
 
+      showReceiptModal(logEntry);
       const sent = await sendTelegram(lines);
       clearCart();
       document.getElementById('paidInput').value = '';
-      calcChange();
       renderAll();
-      if (sent) notify('ငွေရှင်းပြီး Telegram သို့ ပို့ပြီးပါပြီ။');
+      if (sent) notify(`ငွေရှင်းပြီး (${receiptNo}) Telegram ပို့ပြီးပါပြီ။`);
     }
+
+    function showReceiptModal(l) {
+      const itemsHtml = (l.itemsList || []).map(x => `<div class="receipt-line"><span>${x.name} x${x.qty}</span><span>${(x.price * x.qty).toLocaleString()} Ks</span></div>`).join('')
+        || `<div>${l.items}</div>`;
+      document.getElementById('receiptPrintArea').innerHTML = `
+        <div style="text-align:center;font-weight:700;font-size:16px;">${settings.shopName}</div>
+        <div style="text-align:center;color:#475569;margin-bottom:8px;">${l.receiptNo || '-'} • ${l.time}</div>
+        <hr style="border:0;border-top:1px dashed #94a3b8;" />
+        ${itemsHtml}
+        <hr style="border:0;border-top:1px dashed #94a3b8;" />
+        <div class="receipt-line"><span>Subtotal</span><span>${Number(l.subtotal || l.total).toLocaleString()} Ks</span></div>
+        ${l.discount ? `<div class="receipt-line"><span>Discount</span><span>-${Number(l.discount).toLocaleString()} Ks</span></div>` : ''}
+        ${l.tax ? `<div class="receipt-line"><span>Tax (${l.taxPct || 0}%)</span><span>+${Number(l.tax).toLocaleString()} Ks</span></div>` : ''}
+        <div class="receipt-line" style="font-weight:800;font-size:15px;"><span>TOTAL</span><span>${Number(l.total).toLocaleString()} Ks</span></div>
+        <div class="receipt-line"><span>Paid</span><span>${Number(l.paid || l.total).toLocaleString()} Ks</span></div>
+        <div class="receipt-line"><span>Change</span><span>${Number(l.change || 0).toLocaleString()} Ks</span></div>
+        <div style="text-align:center;margin-top:10px;color:#475569;">ကျေးဇူးတင်ပါသည်</div>
+      `;
+      document.getElementById('receiptModal').classList.add('open');
+    }
+    function closeReceiptModal() { document.getElementById('receiptModal').classList.remove('open'); }
 
     async function sendDailySummary() {
       const today = new Date().toLocaleDateString('my-MM');
-      const sum = logs.reduce((s, x) => s + x.total, 0);
-      const ok = await sendTelegram(`📊 ${settings.shopName} စာရင်းချုပ် (${today})\nဘောက်ချာအရေအတွက်: ${logs.length}\nစုစုပေါင်း: ${sum.toLocaleString()} Ks`);
+      const sum = logs.reduce((s, x) => s + Number(x.total || 0), 0);
+      const ok = await sendTelegram(`📊 ${settings.shopName} စာရင်းချုပ် (${today})\nဘောက်ချာ: ${logs.length}\nစုစုပေါင်း: ${sum.toLocaleString()} Ks`);
       if (ok) notify('စာရင်းချုပ် ပို့ပြီးပါပြီ။');
     }
 
     function saveSettings() {
-      settings = {
-        shopName: document.getElementById('shopName').value.trim() || 'ကုန်စုံဆိုင်',
-        botToken: document.getElementById('botToken').value.trim(),
-        chatId: document.getElementById('chatId').value.trim()
-      };
+      settings.shopName = document.getElementById('shopName').value.trim() || 'ကုန်စုံဆိုင်';
+      settings.defaultTax = Number(document.getElementById('defaultTax').value || 0);
+      settings.botToken = document.getElementById('botToken').value.trim();
+      settings.chatId = document.getElementById('chatId').value.trim();
+      document.getElementById('taxPercent').value = settings.defaultTax;
       if (persist()) notify('Settings သိမ်းပြီးပါပြီ။');
     }
 
     async function testTelegram() {
       saveSettings();
-      const ok = await sendTelegram(`✅ ${settings.shopName} POS စမ်းသပ်ချိတ်ဆက်မှု အောင်မြင်ပါသည်။`);
+      const ok = await sendTelegram(`✅ ${settings.shopName} POS v2 စမ်းသပ်ချိတ်ဆက်မှု အောင်မြင်ပါသည်။`);
       if (ok) notify('Telegram စမ်းသပ်စာ ပို့ပြီးပါပြီ။');
     }
 
     function renderPosGrid() {
+      const cats = ['ALL', ...new Set(products.map(p => (p.category || 'အထွေထွေ').trim()))];
+      const lowCount = products.filter(isLowStock).length;
+      const alertEl = document.getElementById('headerAlert');
+      if (lowCount > 0) { alertEl.style.display = 'inline-block'; alertEl.textContent = `⚠️ လက်ကျန်နည်း ${lowCount}`; }
+      else alertEl.style.display = 'none';
+
+      document.getElementById('posCategoryChips').innerHTML = cats.map(c => `
+        <button class="chip ${selectedCategory === c ? 'active' : ''}" onclick="selectedCategory='${c.replace(/'/g,"\\'")}';renderPosGrid();">
+          ${c === 'ALL' ? 'အားလုံး' : c}
+        </button>
+      `).join('');
+
       const q = (document.getElementById('posSearch').value || '').toLowerCase();
-      const list = products.filter(p => p.name.toLowerCase().includes(q) || (p.barcode || '').toLowerCase().includes(q));
-      document.getElementById('posGrid').innerHTML = list.map(p => `
-        <button class="p-card" onclick="addToCart('${p.id}')">
+      const list = products.filter(p => {
+        const matchQ = p.name.toLowerCase().includes(q) || (p.barcode || '').toLowerCase().includes(q);
+        const matchCat = selectedCategory === 'ALL' || (p.category || 'အထွေထွေ') === selectedCategory;
+        return matchQ && matchCat;
+      });
+      document.getElementById('posGrid').innerHTML = list.map(p => {
+        const low = isLowStock(p);
+        const hasVar = parseVariants(p.variants).length > 0;
+        return `<button class="p-card ${low ? 'low-stock' : ''}" onclick="onProductClick('${p.id}')">
           ${p.image ? `<img src="${p.image}" alt="" />` : `<div class="thumb" style="display:flex;align-items:center;justify-content:center;color:#64748b;">ပုံမရှိ</div>`}
           <div style="font-weight:700;margin-top:6px;">${p.name}</div>
-          <div style="color:var(--blue);font-weight:700;">${Number(p.price).toLocaleString()} Ks</div>
-          <div class="muted">လက်ကျန်: ${p.stock}</div>
-        </button>
-      `).join('') || '<div class="muted">ပစ္စည်းမရှိသေးပါ။ ကုန်ပစ္စည်း tab မှာ ထည့်ပါ။</div>';
+          <div style="color:var(--blue);font-weight:700;">${Number(p.price).toLocaleString()} Ks ${hasVar ? '<span class="badge badge-cat">Var</span>' : ''}</div>
+          <div class="muted">${low ? '⚠️ ' : ''}လက်ကျန်: ${p.stock}</div>
+        </button>`;
+      }).join('') || '<div class="muted">ပစ္စည်းမရှိသေးပါ။</div>';
     }
 
     function renderCart() {
-      let total = 0;
-      document.getElementById('cartBody').innerHTML = cart.map(x => {
-        const sub = x.price * x.qty;
-        total += sub;
-        return `<tr>
+      document.getElementById('nextReceiptBadge').textContent = fmtReceipt(settings.receiptSeq || 1);
+      document.getElementById('cartBody').innerHTML = cart.map(x => `
+        <tr>
           <td>${x.name}</td>
           <td>
-            <button class="btn btn-gray btn-sm" onclick="changeQty('${x.id}',-1)">-</button>
+            <button class="btn btn-gray btn-sm" onclick="changeQty('${x.key}',-1)">-</button>
             <span style="margin:0 6px;">${x.qty}</span>
-            <button class="btn btn-gray btn-sm" onclick="changeQty('${x.id}',1)">+</button>
+            <button class="btn btn-gray btn-sm" onclick="changeQty('${x.key}',1)">+</button>
           </td>
-          <td>${sub.toLocaleString()}</td>
-          <td><button class="btn btn-red btn-sm" onclick="changeQty('${x.id}',-999)">×</button></td>
-        </tr>`;
-      }).join('') || '<tr><td colspan="4" class="muted">ဘောက်ချာ လွတ်နေပါသည်။</td></tr>';
+          <td>${(x.price * x.qty).toLocaleString()}</td>
+          <td><button class="btn btn-red btn-sm" onclick="changeQty('${x.key}',-999)">×</button></td>
+        </tr>
+      `).join('') || '<tr><td colspan="4" class="muted">ဘောက်ချာ လွတ်နေပါသည်။</td></tr>';
+
+      const { subtotal, discount, tax, total } = getTotals();
+      document.getElementById('subTotalText').textContent = subtotal.toLocaleString() + ' Ks';
+      document.getElementById('discountText').textContent = '- ' + discount.toLocaleString() + ' Ks';
+      document.getElementById('taxText').textContent = '+ ' + tax.toLocaleString() + ' Ks';
       document.getElementById('cartTotal').textContent = total.toLocaleString() + ' Ks';
       calcChange();
     }
 
     function renderInv() {
-      document.getElementById('invBody').innerHTML = products.map(p => `
-        <tr>
+      const btn = document.getElementById('invLowFilterBtn');
+      btn.className = 'chip warn ' + (invLowOnly ? 'active' : '');
+      const list = invLowOnly ? products.filter(isLowStock) : products;
+      document.getElementById('invBody').innerHTML = list.map(p => {
+        const low = isLowStock(p);
+        return `<tr>
           <td>${p.image ? `<img src="${p.image}" class="thumb-sm" alt="" />` : '<span class="muted">-</span>'}</td>
-          <td><b>${p.name}</b><div class="muted">${p.barcode || ''}</div></td>
+          <td>
+            <b>${p.name}</b> <span class="badge badge-cat">${p.category || 'အထွေထွေ'}</span>
+            <div class="muted">${p.barcode || ''} ${p.variants ? '• ' + p.variants : ''}</div>
+          </td>
           <td>${Number(p.price).toLocaleString()} Ks</td>
-          <td>${p.stock}</td>
+          <td>${low ? `<span class="badge badge-warn">⚠️ ${p.stock}</span>` : p.stock}</td>
           <td class="flex">
             <button class="btn btn-blue btn-sm" onclick="openEditModal('${p.id}')">Edit</button>
             <button class="btn btn-red btn-sm" onclick="deleteProduct('${p.id}')">ဖျက်</button>
           </td>
-        </tr>
-      `).join('') || '<tr><td colspan="5" class="muted">ပစ္စည်းမရှိသေးပါ။</td></tr>';
+        </tr>`;
+      }).join('') || '<tr><td colspan="5" class="muted">ပစ္စည်းမရှိပါ။</td></tr>';
     }
 
     function renderLogs() {
-      document.getElementById('logsBody').innerHTML = logs.map(l => `
-        <tr><td>${l.time}</td><td>${l.items}</td><td>${Number(l.total).toLocaleString()} Ks</td></tr>
-      `).join('') || '<tr><td colspan="3" class="muted">မှတ်တမ်းမရှိသေးပါ။</td></tr>';
+      document.getElementById('logsBody').innerHTML = logs.map((l, idx) => `
+        <tr>
+          <td><b>${l.receiptNo || '-'}</b><div class="muted">${l.time}</div></td>
+          <td>${l.items}</td>
+          <td>${Number(l.total).toLocaleString()} Ks</td>
+          <td><button class="btn btn-gray btn-sm" onclick="showReceiptModal(logs[${idx}])">🧾</button></td>
+        </tr>
+      `).join('') || '<tr><td colspan="4" class="muted">မှတ်တမ်းမရှိသေးပါ။</td></tr>';
     }
 
     function renderAll() {
       document.getElementById('shopName').value = settings.shopName || '';
+      document.getElementById('defaultTax').value = settings.defaultTax || 0;
+      document.getElementById('taxPercent').value = document.getElementById('taxPercent').value || settings.defaultTax || 0;
       document.getElementById('botToken').value = settings.botToken || '';
       document.getElementById('chatId').value = settings.chatId || '';
-      renderPosGrid();
-      renderCart();
-      renderInv();
-      renderLogs();
+      renderPosGrid(); renderCart(); renderInv(); renderLogs();
     }
 
     renderAll();
