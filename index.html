@@ -77,7 +77,7 @@
 </head>
 <body>
   <header>
-    <span>🛒 ကုန်စုံဆိုင် POS</span>
+    <span id="headerShopTitle">🛒 ကုန်စုံဆိုင် POS</span>
     <div class="flex">
       <span id="headerAlert" class="badge badge-warn" style="display:none;cursor:pointer;" onclick="jumpLowStock()"></span>
       <span id="syncPill" class="sync-pill">Local Only</span>
@@ -327,17 +327,18 @@ create policy "anon_all_pos_store" on pos_store for all using (true) with check 
   </div>
 
   <script>
-    const KEY_P = 'pos_products_v1';
-    const KEY_L = 'pos_logs_v1';
-    const KEY_S = 'pos_settings_v1';
-    const KEY_C = 'pos_cloud_v1';
+    const SHOP_KEY = 'friend-shop-01';
+    const KEY_P = 'pos_products_v1_' + SHOP_KEY;
+    const KEY_L = 'pos_logs_v1_' + SHOP_KEY;
+    const KEY_S = 'pos_settings_v1_' + SHOP_KEY;
+    const KEY_C = 'pos_cloud_v1_' + SHOP_KEY;
 
     let products = JSON.parse(localStorage.getItem(KEY_P) || '[]');
     let logs = JSON.parse(localStorage.getItem(KEY_L) || '[]');
     const DEFAULT_SETTINGS = {
-      shopName: "ကုန်စုံဆိုင်",
-      botToken: "6367491251:AAHYr4SeytF-ivuNFeLw57XBBCr51G",
-      chatId: "1580210387",
+      shopName: "သူငယ်ချင်းဆိုင်",
+      botToken: "",
+      chatId: "",
       defaultTax: 0,
       receiptSeq: 1
     };
@@ -349,7 +350,7 @@ create policy "anon_all_pos_store" on pos_store for all using (true) with check 
     const DEFAULT_CLOUD = {
       url: 'https://zfgcgoncfgywhmbquwts.supabase.co',
       key: 'sb_publishable_ME1gyPy31MYRqbKg7vOlYQ_DjiPF3J8',
-      shopCode: 'my-shop-01'
+      shopCode: 'friend-shop-01'
     };
     let cloudCfg = { ...DEFAULT_CLOUD, ...JSON.parse(localStorage.getItem(KEY_C) || '{}') };
     if (!cloudCfg.shopCode) cloudCfg.shopCode = 'my-shop-01';
@@ -399,7 +400,7 @@ create policy "anon_all_pos_store" on pos_store for all using (true) with check 
       cloudCfg = {
         url: document.getElementById('sbUrl').value.trim(),
         key: document.getElementById('sbKey').value.trim(),
-        shopCode: (document.getElementById('shopCode').value.trim() || 'my-shop-01')
+        shopCode: (document.getElementById('shopCode').value.trim() || 'friend-shop-01')
       };
       persistLocal();
       if (!cloudCfg.url || !cloudCfg.key || !window.supabase) {
@@ -895,8 +896,13 @@ create policy "anon_all_pos_store" on pos_store for all using (true) with check 
       };
 
       persistLocal();
-      await connectAndSync(false);
-      await pushLocalToCloud(true);
+      if (cloudCfg.url && cloudCfg.key && window.supabase) {
+        if (!sbClient) sbClient = window.supabase.createClient(cloudCfg.url, cloudCfg.key);
+        setSyncPill('Syncing...', false);
+        await pushLocalToCloud(true);
+        subscribeRealtime();
+      }
+      renderAll();
       await retryPendingTelegramLogs();
       notify('သိမ်းပြီးပါပြီ — Cloud Live နှင့် Telegram ချိတ်ဆက်ပြီးပါပြီ။');
     }
@@ -978,7 +984,11 @@ create policy "anon_all_pos_store" on pos_store for all using (true) with check 
     }
 
     function renderAll() {
-      document.getElementById('shopCode').value = cloudCfg.shopCode || 'my-shop-01';
+      const activeShopName = (settings.shopName || 'ကုန်စုံဆိုင်').trim();
+      const headerTitleEl = document.getElementById('headerShopTitle');
+      if (headerTitleEl) headerTitleEl.textContent = '🛒 ' + activeShopName + ' POS';
+      document.title = activeShopName + ' POS Cloud (Supabase)';
+      document.getElementById('shopCode').value = cloudCfg.shopCode || 'friend-shop-01';
       document.getElementById('sbUrl').value = cloudCfg.url || '';
       document.getElementById('sbKey').value = cloudCfg.key || '';
       document.getElementById('shopName').value = settings.shopName || '';
