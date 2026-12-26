@@ -99,6 +99,17 @@
         <button type="button" class="btn-scanner" onclick="openScannerModal('pos')">
           📷 BARCODE / QR SCANNER
         </button>
+        <div class="card" style="padding:10px;margin-bottom:10px;background:#f8fafc;">
+          <div class="between" style="margin-bottom:6px;">
+            <b style="font-size:14px;">✍️ Manual Item</b>
+            <span class="muted">လက်ကျန်မထိခိုက်</span>
+          </div>
+          <div class="row" style="margin-bottom:6px;">
+            <input id="quickName" placeholder="ပစ္စည်းအမည် (ရွေးချယ်နိုင်)" style="padding:8px;font-size:14px;" />
+            <input id="quickPrice" type="number" min="0" placeholder="ဈေးနှုန်း (Ks) *" style="padding:8px;font-size:14px;" />
+          </div>
+          <button type="button" class="btn btn-blue full btn-sm" onclick="addQuickItemToCart()">+ ဘောက်ချာထဲ ထည့်မည်</button>
+        </div>
         <input id="posSearch" placeholder="🔍 ပစ္စည်းအမည် သို့မဟုတ် Barcode ရှာပါ" oninput="renderPosGrid()" />
         <div id="posCategoryChips" class="chips"></div>
         <div id="posGrid" class="products-grid"></div>
@@ -136,6 +147,14 @@
         </div>
         <div class="between" style="font-weight:700;font-size:18px;border-top:1px solid var(--border);padding-top:6px;">
           <span>ကျသင့်ငွေ:</span><span id="cartTotal" style="color:var(--green);">0 Ks</span>
+        </div>
+        <div style="margin-bottom:4px;">
+          <label class="muted">ငွေပေးချေမှုနည်းလမ်း</label>
+          <select id="paymentMethod" onchange="onPaymentMethodChange()">
+            <option value="Cash">💵 Cash</option>
+            <option value="KPay">📱 KPay</option>
+            <option value="Wave">🌊 Wave</option>
+          </select>
         </div>
         <div class="row">
           <input id="paidInput" type="number" min="0" placeholder="ပေးငွေ (Ks)" oninput="calcChange()" />
@@ -638,17 +657,51 @@ create policy "anon_all_pos_store" on pos_store for all using (true) with check 
     }
     function closeVariantModal() { document.getElementById('variantModal').classList.remove('open'); }
 
+    function addQuickItemToCart() {
+      const nameInput = document.getElementById('quickName');
+      const priceInput = document.getElementById('quickPrice');
+      const price = Number(priceInput.value);
+      if (!priceInput.value || isNaN(price) || price <= 0) {
+        return notify('Manual Item ဈေးနှုန်းကို မှန်ကန်စွာ ထည့်ပါ။', true);
+      }
+      const name = (nameInput.value || '').trim() || 'Manual Item';
+      const key = 'quick::' + Date.now() + '::' + Math.random().toString(36).slice(2, 6);
+      cart.push({
+        key,
+        productId: null,
+        isQuick: true,
+        name,
+        price,
+        qty: 1
+      });
+      nameInput.value = '';
+      priceInput.value = '';
+      renderCart();
+      notify('Manual Item ကို ဘောက်ချာထဲ ထည့်ပြီးပါပြီ။');
+    }
+
     function addToCart(p, variantName, unitPrice) {
       const key = p.id + '::' + (variantName || '');
       const usedQty = cart.filter(x => x.productId === p.id).reduce((s, x) => s + x.qty, 0);
       if (usedQty >= p.stock) return notify('လက်ကျန်ထက် ကျော်လွန်၍ မရပါ။', true);
       const item = cart.find(x => x.key === key);
       if (item) item.qty++;
-      else cart.push({ key, productId: p.id, name: variantName ? `${p.name} (${variantName})` : p.name, price: Number(unitPrice), qty: 1 });
+      else cart.push({ key, productId: p.id, isQuick: false, name: variantName ? `${p.name} (${variantName})` : p.name, price: Number(unitPrice), qty: 1 });
       renderCart();
     }
     function changeQty(key, delta) {
       const item = cart.find(x => x.key === key); if (!item) return;
+      if (item.isQuick) {
+        if (delta > 0) {
+          item.qty += delta;
+        } else {
+          const next = item.qty + delta;
+          if (next <= 0) cart = cart.filter(x => x.key !== key);
+          else item.qty = next;
+        }
+        renderCart();
+        return;
+      }
       const p = products.find(x => x.id === item.productId); if (!p) return;
       if (delta > 0) {
         const usedQty = cart.filter(x => x.productId === p.id).reduce((s, x) => s + x.qty, 0);
@@ -672,10 +725,24 @@ create policy "anon_all_pos_store" on pos_store for all using (true) with check 
       const tax = Math.round(afterDisc * taxPct / 100);
       return { subtotal, discount, taxPct, tax, total: afterDisc + tax };
     }
+    function onPaymentMethodChange() {
+      const method = document.getElementById('paymentMethod').value;
+      const paidEl = document.getElementById('paidInput');
+      const { total } = getTotals();
+      if (method !== 'Cash' && total > 0 && !paidEl.value) {
+        paidEl.value = total;
+      }
+      calcChange();
+    }
     function calcChange() {
       const { total } = getTotals();
+      const method = (document.getElementById('paymentMethod') && document.getElementById('paymentMethod').value) || 'Cash';
       const paid = Number(document.getElementById('paidInput').value || 0);
-      document.getElementById('changeBox').value = 'ပြန်အမ်း: ' + Math.max(0, paid - total).toLocaleString() + ' Ks';
+      if (method !== 'Cash') {
+        document.getElementById('changeBox').value = method + ' (ပြန်အမ်းမလို)';
+      } else {
+        document.getElementById('changeBox').value = 'ပြန်အမ်း: ' + Math.max(0, paid - total).toLocaleString() + ' Ks';
+      }
     }
 
     async function sendTelegram(text, silent = false) {
@@ -704,6 +771,7 @@ create policy "anon_all_pos_store" on pos_store for all using (true) with check 
       return [
         `🧾 ${settings.shopName} (${l.receiptNo || '-'})`,
         `⏰ ${l.time}`,
+        `💳 ငွေပေးချေမှု: ${l.paymentMethod || 'Cash'}`,
         ...itemsLines,
         `💰 စုစုပေါင်း: ${Number(l.total || 0).toLocaleString()} Ks`
       ].join('\n');
@@ -746,18 +814,20 @@ create policy "anon_all_pos_store" on pos_store for all using (true) with check 
     async function checkoutAndSend() {
       if (!cart.length) return notify('ဘောက်ချာထဲ ပစ္စည်းမရှိသေးပါ။', true);
       const { subtotal, discount, taxPct, tax, total } = getTotals();
+      const paymentMethod = (document.getElementById('paymentMethod') && document.getElementById('paymentMethod').value) || 'Cash';
       const paid = Number(document.getElementById('paidInput').value || total);
-      const change = Math.max(0, paid - total);
+      const change = paymentMethod === 'Cash' ? Math.max(0, paid - total) : 0;
       const receiptNo = fmtReceipt(settings.receiptSeq++);
       const timeStr = new Date().toLocaleString('my-MM');
 
       cart.forEach(item => {
+        if (item.isQuick || !item.productId) return;
         const p = products.find(x => x.id === item.productId);
         if (p) p.stock = Math.max(0, p.stock - item.qty);
       });
 
       const logEntry = {
-        receiptNo, time: timeStr,
+        receiptNo, time: timeStr, paymentMethod,
         itemsList: cart.map(x => ({ name: x.name, qty: x.qty, price: x.price })),
         items: cart.map(x => `${x.name} x${x.qty}`).join(', '),
         subtotal, discount, taxPct, tax, total, paid, change,
@@ -774,6 +844,7 @@ create policy "anon_all_pos_store" on pos_store for all using (true) with check 
       }
       clearCart();
       document.getElementById('paidInput').value = '';
+      if (document.getElementById('paymentMethod')) document.getElementById('paymentMethod').value = 'Cash';
       renderAll();
     }
 
@@ -781,7 +852,7 @@ create policy "anon_all_pos_store" on pos_store for all using (true) with check 
       const itemsHtml = (l.itemsList || []).map(x => `<div class="receipt-line"><span>${x.name} x${x.qty}</span><span>${(x.price * x.qty).toLocaleString()} Ks</span></div>`).join('') || `<div>${l.items}</div>`;
       document.getElementById('receiptPrintArea').innerHTML = `
         <div style="text-align:center;font-weight:700;font-size:16px;">${settings.shopName}</div>
-        <div style="text-align:center;color:#475569;margin-bottom:8px;">${l.receiptNo || '-'} • ${l.time}</div>
+        <div style="text-align:center;color:#475569;margin-bottom:8px;">${l.receiptNo || '-'} • ${l.time} • ${l.paymentMethod || 'Cash'}</div>
         <hr style="border:0;border-top:1px dashed #94a3b8;" />
         ${itemsHtml}
         <hr style="border:0;border-top:1px dashed #94a3b8;" />
@@ -884,7 +955,8 @@ create policy "anon_all_pos_store" on pos_store for all using (true) with check 
     function renderLogs() {
       document.getElementById('logsBody').innerHTML = logs.map((l, idx) => {
         const pendingBadge = (l.telegramSent === false) ? ' <span class="badge badge-warn">TG Pending</span>' : '';
-        return `<tr><td><b>${l.receiptNo || '-'}</b>${pendingBadge}<div class="muted">${l.time}</div></td><td>${l.items}</td><td>${Number(l.total).toLocaleString()} Ks</td><td><button class="btn btn-gray btn-sm" onclick="showReceiptModal(logs[${idx}])">🧾</button></td></tr>`;
+        const payBadge = ` <span class="badge badge-cat">${l.paymentMethod || 'Cash'}</span>`;
+        return `<tr><td><b>${l.receiptNo || '-'}</b>${payBadge}${pendingBadge}<div class="muted">${l.time}</div></td><td>${l.items}</td><td>${Number(l.total).toLocaleString()} Ks</td><td><button class="btn btn-gray btn-sm" onclick="showReceiptModal(logs[${idx}])">🧾</button></td></tr>`;
       }).join('') || '<tr><td colspan="4" class="muted">မှတ်တမ်းမရှိသေးပါ။</td></tr>';
     }
 
