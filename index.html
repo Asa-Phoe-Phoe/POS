@@ -204,12 +204,12 @@
     <!-- Settings -->
     <section id="tab-settings" style="display:none;">
       <div class="card stack">
-        <h3 style="margin:0;">☁️ Supabase Cloud Sync (ဖုန်းအများကြီး တူစေရန်)</h3>
-        <input id="shopCode" placeholder="ဆိုင်ကုဒ် (ဥပမာ - my-shop-01) *" />
-        <input id="sbUrl" placeholder="Supabase Project URL (https://xxxx.supabase.co)" />
-        <input id="sbKey" placeholder="Supabase anon / publishable Key" />
+        <h3 style="margin:0;">☁️ Cloud Sync</h3>
+        <input id="shopCode" placeholder="ဆိုင်ကုဒ် *" />
+        <input id="sbUrl" placeholder="URL" />
+        <input id="sbKey" placeholder="Key" />
         <details>
-          <summary class="muted" style="cursor:pointer;">Supabase SQL Table Setup (တစ်ခါပဲ Run ရန်)</summary>
+          <summary class="muted" style="cursor:pointer;">SQL Setup</summary>
           <code class="sql">create table if not exists pos_store (
   shop_code text primary key,
   products jsonb not null default '[]'::jsonb,
