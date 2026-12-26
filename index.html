@@ -202,6 +202,10 @@
           <h3 style="margin:0;">ကုန်ပစ္စည်းစာရင်း</h3>
           <button id="invLowFilterBtn" class="chip warn" onclick="toggleInvLowFilter()">⚠️ လက်ကျန်နည်းတာပဲ</button>
         </div>
+        <div class="barcode-row" style="margin-bottom:10px;">
+          <input id="invSearch" placeholder="🔍 ပစ္စည်းအမည်၊ အမျိုးအစား သို့မဟုတ် Barcode ရှာပါ" oninput="renderInv()" />
+          <button type="button" class="btn-scan-inline" onclick="openScannerModal('invSearch')">📷 Scan</button>
+        </div>
         <table>
           <thead><tr><th>ပုံ</th><th>အမည်</th><th>ဈေး</th><th>လက်ကျန်</th><th>လုပ်ဆောင်ချက်</th></tr></thead>
           <tbody id="invBody"></tbody>
@@ -544,6 +548,11 @@ create policy "anon_all_pos_store" on pos_store for all using (true) with check 
     function handleScannedCode(code) {
       if (scanTarget === 'add') { document.getElementById('pBarcode').value = code; return notify('Barcode ထည့်ပြီးပါပြီ: ' + code); }
       if (scanTarget === 'edit') { document.getElementById('editBarcode').value = code; return notify('Edit Barcode ပြောင်းပြီးပါပြီ: ' + code); }
+      if (scanTarget === 'invSearch') {
+        document.getElementById('invSearch').value = code;
+        renderInv();
+        return notify('Barcode ဖြင့် ရှာပြီးပါပြီ: ' + code);
+      }
       document.getElementById('posSearch').value = code;
       renderPosGrid();
       const matched = products.find(p => (p.barcode || '').trim().toLowerCase() === code.toLowerCase());
@@ -940,7 +949,15 @@ create policy "anon_all_pos_store" on pos_store for all using (true) with check 
 
     function renderInv() {
       document.getElementById('invLowFilterBtn').className = 'chip warn ' + (invLowOnly ? 'active' : '');
-      const list = invLowOnly ? products.filter(isLowStock) : products;
+      const qEl = document.getElementById('invSearch');
+      const q = (qEl ? qEl.value : '').trim().toLowerCase();
+      const list = products.filter(p => {
+        if (invLowOnly && !isLowStock(p)) return false;
+        if (!q) return true;
+        return (p.name || '').toLowerCase().includes(q)
+          || (p.category || '').toLowerCase().includes(q)
+          || (p.barcode || '').toLowerCase().includes(q);
+      });
       document.getElementById('invBody').innerHTML = list.map(p => `
         <tr>
           <td>${p.image ? `<img src="${p.image}" class="thumb-sm" alt="" />` : '<span class="muted">-</span>'}</td>
