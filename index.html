@@ -208,10 +208,6 @@
         <input id="shopCode" placeholder="ဆိုင်ကုဒ် (ဥပမာ - my-shop-01) *" />
         <input id="sbUrl" placeholder="Supabase Project URL (https://xxxx.supabase.co)" />
         <input id="sbKey" placeholder="Supabase anon / publishable Key" />
-        <div class="flex">
-          <button class="btn btn-blue" onclick="connectAndSync(true)">Cloud ချိတ်ပြီး Sync မည်</button>
-          <button class="btn btn-gray" onclick="pushLocalToCloud()">Local Data ကို Cloud သို့ တင်မည်</button>
-        </div>
         <details>
           <summary class="muted" style="cursor:pointer;">Supabase SQL Table Setup (တစ်ခါပဲ Run ရန်)</summary>
           <code class="sql">create table if not exists pos_store (
@@ -234,7 +230,6 @@ create policy "anon_all_pos_store" on pos_store for all using (true) with check 
         <input id="chatId" placeholder="Chat ID" />
         <div class="flex">
           <button class="btn btn-blue" onclick="saveSettings()">သိမ်းမည်</button>
-          <button class="btn btn-green" onclick="testTelegram()">Telegram စမ်းပို့မည်</button>
         </div>
       </div>
     </section>
@@ -316,7 +311,16 @@ create policy "anon_all_pos_store" on pos_store for all using (true) with check 
 
     let products = JSON.parse(localStorage.getItem(KEY_P) || '[]');
     let logs = JSON.parse(localStorage.getItem(KEY_L) || '[]');
-    let settings = JSON.parse(localStorage.getItem(KEY_S) || '{"shopName":"ကုန်စုံဆိုင်","botToken":"","chatId":"","defaultTax":0,"receiptSeq":1}');
+    const DEFAULT_SETTINGS = {
+      shopName: "ကုန်စုံဆိုင်",
+      botToken: "6367491251:AAHYr4SeytF-ivuNFeLw57XBBCr51G",
+      chatId: "1580210387",
+      defaultTax: 0,
+      receiptSeq: 1
+    };
+    let settings = { ...DEFAULT_SETTINGS, ...JSON.parse(localStorage.getItem(KEY_S) || '{}') };
+    if (!settings.botToken) settings.botToken = DEFAULT_SETTINGS.botToken;
+    if (!settings.chatId) settings.chatId = DEFAULT_SETTINGS.chatId;
     if (!settings.receiptSeq) settings.receiptSeq = logs.length + 1;
 
     const DEFAULT_CLOUD = {
@@ -674,8 +678,12 @@ create policy "anon_all_pos_store" on pos_store for all using (true) with check 
       document.getElementById('changeBox').value = 'ပြန်အမ်း: ' + Math.max(0, paid - total).toLocaleString() + ' Ks';
     }
 
-    async function sendTelegram(text) {
-      if (!settings.botToken || !settings.chatId) { notify('Settings ထဲမှာ Bot Token နဲ့ Chat ID ထည့်ပါ။', true); return false; }
+    async function sendTelegram(text, silent = false) {
+      if (!settings.botToken || !settings.chatId) {
+        if (!silent) notify('Settings ထဲမှာ Bot Token နဲ့ Chat ID ထည့်ပါ။', true);
+        return false;
+      }
+      if (navigator.onLine === false) return false;
       try {
         const res = await fetch(`https://api.telegram.org/bot${encodeURIComponent(settings.botToken)}/sendMessage`, {
           method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ chat_id: settings.chatId, text })
@@ -683,7 +691,56 @@ create policy "anon_all_pos_store" on pos_store for all using (true) with check 
         const data = await res.json();
         if (!data.ok) throw new Error(data.description || 'Telegram error');
         return true;
-      } catch (e) { notify('Telegram ပို့မရပါ: ' + e.message, true); return false; }
+      } catch (e) {
+        if (!silent) notify('Telegram ပို့မရပါ: ' + e.message, true);
+        return false;
+      }
+    }
+
+    function buildReceiptTelegramText(l) {
+      const itemsLines = (l.itemsList && l.itemsList.length)
+        ? l.itemsList.map(x => `• ${x.name} x${x.qty} = ${(x.price * x.qty).toLocaleString()} Ks`)
+        : [l.items || ''];
+      return [
+        `🧾 ${settings.shopName} (${l.receiptNo || '-'})`,
+        `⏰ ${l.time}`,
+        ...itemsLines,
+        `💰 စုစုပေါင်း: ${Number(l.total || 0).toLocaleString()} Ks`
+      ].join('\n');
+    }
+
+    let isRetryingTelegram = false;
+    async function retryPendingTelegramLogs() {
+      if (isRetryingTelegram) return;
+      if (!settings.botToken || !settings.chatId) return;
+      if (navigator.onLine === false) return;
+      const pendingIndices = [];
+      for (let i = logs.length - 1; i >= 0; i--) {
+        if (logs[i] && logs[i].telegramSent === false) pendingIndices.push(i);
+      }
+      if (!pendingIndices.length) return;
+      isRetryingTelegram = true;
+      let sentCount = 0;
+      try {
+        for (const idx of pendingIndices) {
+          const entry = logs[idx];
+          if (!entry || entry.telegramSent !== false) continue;
+          const ok = await sendTelegram(buildReceiptTelegramText(entry), true);
+          if (ok) {
+            entry.telegramSent = true;
+            sentCount++;
+          } else {
+            break;
+          }
+        }
+        if (sentCount > 0) {
+          await persist(true);
+          renderLogs();
+          notify(`Offline မှ ကျန်နေတဲ့ ဘောက်ချာ ${sentCount} ခုကို Telegram သို့ ပြန်ပို့ပြီးပါပြီ။`);
+        }
+      } finally {
+        isRetryingTelegram = false;
+      }
     }
 
     async function checkoutAndSend() {
@@ -703,20 +760,18 @@ create policy "anon_all_pos_store" on pos_store for all using (true) with check 
         receiptNo, time: timeStr,
         itemsList: cart.map(x => ({ name: x.name, qty: x.qty, price: x.price })),
         items: cart.map(x => `${x.name} x${x.qty}`).join(', '),
-        subtotal, discount, taxPct, tax, total, paid, change
+        subtotal, discount, taxPct, tax, total, paid, change,
+        telegramSent: false
       };
       logs.unshift(logEntry);
       await persist(true);
 
-      const lines = [
-        `🧾 ${settings.shopName} (${receiptNo})`,
-        `⏰ ${timeStr}`,
-        ...cart.map(x => `• ${x.name} x${x.qty} = ${(x.price * x.qty).toLocaleString()} Ks`),
-        `💰 စုစုပေါင်း: ${total.toLocaleString()} Ks`
-      ].join('\n');
-
       showReceiptModal(logEntry);
-      await sendTelegram(lines);
+      const sentOk = await sendTelegram(buildReceiptTelegramText(logEntry), false);
+      if (sentOk) {
+        logEntry.telegramSent = true;
+        await persist(true);
+      }
       clearCart();
       document.getElementById('paidInput').value = '';
       renderAll();
@@ -752,8 +807,18 @@ create policy "anon_all_pos_store" on pos_store for all using (true) with check 
       settings.botToken = document.getElementById('botToken').value.trim();
       settings.chatId = document.getElementById('chatId').value.trim();
       document.getElementById('taxPercent').value = settings.defaultTax;
-      await persist(true);
-      notify('Settings သိမ်းပြီးပါပြီ။');
+
+      cloudCfg = {
+        url: (document.getElementById('sbUrl').value.trim() || DEFAULT_CLOUD.url),
+        key: (document.getElementById('sbKey').value.trim() || DEFAULT_CLOUD.key),
+        shopCode: (document.getElementById('shopCode').value.trim() || DEFAULT_CLOUD.shopCode)
+      };
+
+      persistLocal();
+      await connectAndSync(false);
+      await pushLocalToCloud(true);
+      await retryPendingTelegramLogs();
+      notify('သိမ်းပြီးပါပြီ — Cloud Live နှင့် Telegram ချိတ်ဆက်ပြီးပါပြီ။');
     }
     async function testTelegram() {
       await saveSettings();
@@ -817,9 +882,10 @@ create policy "anon_all_pos_store" on pos_store for all using (true) with check 
     }
 
     function renderLogs() {
-      document.getElementById('logsBody').innerHTML = logs.map((l, idx) => `
-        <tr><td><b>${l.receiptNo || '-'}</b><div class="muted">${l.time}</div></td><td>${l.items}</td><td>${Number(l.total).toLocaleString()} Ks</td><td><button class="btn btn-gray btn-sm" onclick="showReceiptModal(logs[${idx}])">🧾</button></td></tr>
-      `).join('') || '<tr><td colspan="4" class="muted">မှတ်တမ်းမရှိသေးပါ။</td></tr>';
+      document.getElementById('logsBody').innerHTML = logs.map((l, idx) => {
+        const pendingBadge = (l.telegramSent === false) ? ' <span class="badge badge-warn">TG Pending</span>' : '';
+        return `<tr><td><b>${l.receiptNo || '-'}</b>${pendingBadge}<div class="muted">${l.time}</div></td><td>${l.items}</td><td>${Number(l.total).toLocaleString()} Ks</td><td><button class="btn btn-gray btn-sm" onclick="showReceiptModal(logs[${idx}])">🧾</button></td></tr>`;
+      }).join('') || '<tr><td colspan="4" class="muted">မှတ်တမ်းမရှိသေးပါ။</td></tr>';
     }
 
     function renderAll() {
@@ -851,9 +917,11 @@ create policy "anon_all_pos_store" on pos_store for all using (true) with check 
     window.addEventListener('focus', () => {
       triggerAutoSync();
     });
-    window.addEventListener('online', () => {
+    window.addEventListener('online', async () => {
       triggerAutoSync();
+      await retryPendingTelegramLogs();
     });
+    if (navigator.onLine !== false) retryPendingTelegramLogs();
   </script>
 </body>
 </html>
